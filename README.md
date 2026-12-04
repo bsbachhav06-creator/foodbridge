@@ -1,4 +1,4 @@
-# 🌉 FoodBridge: Food Waste Redistribution Network
+# FoodBridge: Food Waste Redistribution Network
 
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
