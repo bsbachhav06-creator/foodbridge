@@ -1,6 +1,6 @@
 # FoodBridge: Food Waste Redistribution Network
 
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Java](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/projects/jdk/25/)
 [![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue.svg)](https://www.typescriptlang.org/)
@@ -80,7 +80,7 @@ FoodBridge is a full-stack, production-style platform designed to eliminate edib
                      REST APIs (Axios + JWT)
                               |
 +-------------------------------------------------------------+
-|                 Spring Boot 3.3.5 Backend                   |
+|                 Spring Boot 3.5.16 Backend                  |
 |   Java 25 + Spring Security 6 (Stateless JWT Bearer)        |
 |   Spring Data JPA (Hibernate) + Bean Validation             |
 |   ZXing 3.5.3 (QR Code Generation) + Springdoc OpenAPI 2.6  |
@@ -97,7 +97,7 @@ FoodBridge is a full-stack, production-style platform designed to eliminate edib
 
 ### Backend:
 - **Language**: Java 25 (LTS)
-- **Framework**: Spring Boot 3.3.5
+- **Framework**: Spring Boot 3.5.16
 - **Security**: Spring Security 6 + JJWT 0.12.6 (Stateless Bearer Tokens)
 - **ORM & Database**: Spring Data JPA / Hibernate, H2 Database (dev), MySQL 8 (prod)
 - **QR Code Engine**: ZXing (`core` & `javase` 3.5.3)
@@ -122,7 +122,7 @@ foodbridge/
 ├── docker-compose.yml              # MySQL 8 & MailHog services
 ├── README.md                       # Master documentation & user guide
 ├── backend/
-│   ├── pom.xml                     # Maven project descriptor (Java 25, Spring Boot 3.3.5)
+│   ├── pom.xml                     # Maven project descriptor (Java 25, Spring Boot 3.5.16)
 │   ├── .env.example                # Sample environment variables
 │   ├── uploads/                    # Local storage directory for donation photos
 │   └── src/
@@ -427,7 +427,7 @@ FoodBridge is architected with complete containerization, 1-click cloud platform
                                            ▼
                            +-------------------------------+
                            |   Render / Railway Container  |
-                           |    (Spring Boot 3.3.5 / JRE)  |
+                           |    (Spring Boot 3.5.16 / JRE) |
                            +-------------------------------+
                                            │
                                      JDBC  │ (Connection Pool)

@@ -1,7 +1,7 @@
 @echo off
-title FoodBridge Backend (Spring Boot 3.3.5)
+title FoodBridge Backend (Spring Boot 3.5.16)
 echo ========================================================
-echo   Starting FoodBridge Backend (Spring Boot 3.3.5)
+echo   Starting FoodBridge Backend (Spring Boot 3.5.16)
 echo   API URL:       http://localhost:8080
 echo   Swagger UI:    http://localhost:8080/swagger-ui.html
 echo   H2 DB Console: http://localhost:8080/h2-console
