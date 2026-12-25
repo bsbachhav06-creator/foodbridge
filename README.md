@@ -1,7 +1,7 @@
 # FoodBridge: Food Waste Redistribution Network
 
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
+[![Java](https://img.shields.io/badge/Java-25-orange.svg)](https://openjdk.org/projects/jdk/25/)
 [![React](https://img.shields.io/badge/React-18.3-blue.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5.4-purple.svg)](https://vitejs.dev/)
@@ -81,7 +81,7 @@ FoodBridge is a full-stack, production-style platform designed to eliminate edib
                               |
 +-------------------------------------------------------------+
 |                 Spring Boot 3.3.5 Backend                   |
-|   Java 21 + Spring Security 6 (Stateless JWT Bearer)        |
+|   Java 25 + Spring Security 6 (Stateless JWT Bearer)        |
 |   Spring Data JPA (Hibernate) + Bean Validation             |
 |   ZXing 3.5.3 (QR Code Generation) + Springdoc OpenAPI 2.6  |
 |   Spring Task Scheduler + JavaMailSender (MailHog)          |
@@ -96,7 +96,7 @@ FoodBridge is a full-stack, production-style platform designed to eliminate edib
 ```
 
 ### Backend:
-- **Language**: Java 21 (LTS)
+- **Language**: Java 25 (LTS)
 - **Framework**: Spring Boot 3.3.5
 - **Security**: Spring Security 6 + JJWT 0.12.6 (Stateless Bearer Tokens)
 - **ORM & Database**: Spring Data JPA / Hibernate, H2 Database (dev), MySQL 8 (prod)
@@ -122,7 +122,7 @@ foodbridge/
 ├── docker-compose.yml              # MySQL 8 & MailHog services
 ├── README.md                       # Master documentation & user guide
 ├── backend/
-│   ├── pom.xml                     # Maven project descriptor (Java 21, Spring Boot 3.3.5)
+│   ├── pom.xml                     # Maven project descriptor (Java 25, Spring Boot 3.3.5)
 │   ├── .env.example                # Sample environment variables
 │   ├── uploads/                    # Local storage directory for donation photos
 │   └── src/
@@ -160,7 +160,7 @@ foodbridge/
 ## ⚡ Prerequisites
 
 To run FoodBridge on Windows, macOS, or Linux, ensure you have:
-1. **Java Development Kit (JDK) 21** installed and configured on your path (`java -version`).
+1. **Java Development Kit (JDK) 25** installed and configured on your path (`java -version`).
 2. **Node.js** (v18.0.0 or higher) and **npm** (`node -v` and `npm -v`).
 3. *(Optional)* **Docker Desktop** if you wish to run the production MySQL 8 and MailHog containers.
 

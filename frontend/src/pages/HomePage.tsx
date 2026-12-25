@@ -173,7 +173,7 @@ const MARQUEE_ITEMS = [
   'Haversine Geo-Radius Matching',
   '2-Stage Cryptographic QR Verification',
   'FSSAI Surplus Hygiene Protocol',
-  'Spring Boot 3 + Java 21 REST API',
+  'Spring Boot 3 + Java 25 REST API',
   'React 18 + TypeScript + Leaflet',
   'Stateless JWT Role-Based Security',
   'Real-Time CO₂ Emission Telemetry',
