@@ -7,13 +7,17 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { CategoryBadge } from '../../components/CategoryBadge';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { EmptyState } from '../../components/EmptyState';
-import { Truck, MapPin, Building2, QrCode, Clock, CheckCircle2, Navigation, XCircle } from 'lucide-react';
+import { Truck, MapPin, Building2, QrCode, Clock, CheckCircle2, Navigation, XCircle, Snowflake, Route } from 'lucide-react';
+import { MapContainer, TileLayer, Polyline, CircleMarker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 
 export const MyTasksPage: React.FC = () => {
   const { user } = useAuth();
   const [tasks, setTasks] = useState<PickupResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(user?.availableForPickup ?? true);
+  const [equipment, setEquipment] = useState<string>(user?.equipmentType || 'INSULATED_BAG');
+  const [equipmentSaving, setEquipmentSaving] = useState(false);
 
   const fetchTasks = async () => {
     try {
@@ -39,6 +43,18 @@ export const MyTasksPage: React.FC = () => {
       await pickupApi.updateAvailability(next);
     } catch (e) {
       console.error('Failed to update availability', e);
+    }
+  };
+
+  const handleEquipmentChange = async (nextEquip: string) => {
+    setEquipment(nextEquip);
+    setEquipmentSaving(true);
+    try {
+      await pickupApi.updateEquipment(nextEquip);
+    } catch (e) {
+      console.error('Failed to update cold-chain equipment', e);
+    } finally {
+      setEquipmentSaving(false);
     }
   };
 
@@ -88,6 +104,22 @@ export const MyTasksPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm">
+            <Snowflake className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <select
+              aria-label="Cold-chain equipment readiness"
+              value={equipment}
+              disabled={equipmentSaving}
+              onChange={(e) => handleEquipmentChange(e.target.value)}
+              className="bg-transparent focus:outline-none text-xs font-bold text-slate-800 cursor-pointer"
+            >
+              <option value="NONE">No Cold Gear</option>
+              <option value="INSULATED_BAG">Insulated Bag (+12 Match)</option>
+              <option value="CHILLED_BOX">Chilled Ice Box (+12 Match)</option>
+              <option value="REFRIGERATED_VAN">Refrigerated Van (+12 Match)</option>
+            </select>
+          </div>
+
           <button
             type="button"
             onClick={handleToggleAvailability}
@@ -109,6 +141,102 @@ export const MyTasksPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {!loading && (() => {
+        const activeTasks = tasks.filter(
+          (t) => (t.status === 'ACCEPTED' || t.status === 'PICKED_UP') && t.pickupLatitude && t.pickupLongitude
+        );
+        if (activeTasks.length === 0) return null;
+
+        const primary = activeTasks[0];
+        const pickupPos: [number, number] = [primary.pickupLatitude, primary.pickupLongitude];
+        const dropoffPos: [number, number] = [
+          primary.deliveryLatitude ?? primary.pickupLatitude + 0.015,
+          primary.deliveryLongitude ?? primary.pickupLongitude + 0.015,
+        ];
+        const volPos: [number, number] | null =
+          primary.volunteerLatitude && primary.volunteerLongitude
+            ? [primary.volunteerLatitude, primary.volunteerLongitude]
+            : null;
+
+        const routePoints: [number, number][] = [];
+        if (volPos) routePoints.push(volPos);
+        activeTasks.forEach((t) => {
+          if (t.status === 'ACCEPTED') {
+            routePoints.push([t.pickupLatitude, t.pickupLongitude]);
+          }
+          routePoints.push([
+            t.deliveryLatitude ?? t.pickupLatitude + 0.015,
+            t.deliveryLongitude ?? t.pickupLongitude + 0.015,
+          ]);
+        });
+
+        return (
+          <div className="bg-white rounded-2xl border border-black/[0.08] shadow-sm overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#245B38] text-white flex items-center justify-center shrink-0">
+                  <Route className="w-4 h-4 text-amber-300" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-[#183D29]">
+                    Multi-Batch &ldquo;Milk Run&rdquo; Route Optimizer ({activeTasks.length} active stop{activeTasks.length > 1 ? 's' : ''})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Next Leg: {primary.donorName} → {primary.ngoName}
+                    {primary.estimatedArrivalMinutes != null ? ` • ETA ~${primary.estimatedArrivalMinutes} mins` : ''}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-[#245B38] border border-emerald-200 self-start sm:self-auto">
+                <Navigation className="w-3 h-3" />
+                {primary.distanceKm ? `${primary.distanceKm.toFixed(1)} km leg` : 'Live Route Active'}
+              </span>
+            </div>
+
+            <div className="h-64 w-full relative z-0">
+              <MapContainer center={pickupPos} zoom={13} scrollWheelZoom={false} className="h-full w-full">
+                <TileLayer
+                  attribution="&copy; OpenStreetMap contributors"
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <Polyline positions={routePoints} pathOptions={{ color: '#F05A0A', weight: 4, dashArray: '8 6' }} />
+                {volPos && (
+                  <CircleMarker center={volPos} radius={8} pathOptions={{ color: '#0284c7', fillColor: '#38bdf8', fillOpacity: 0.9 }}>
+                    <Popup>
+                      <strong>Your Live GPS</strong>
+                      <br />
+                      Volunteer Position
+                    </Popup>
+                  </CircleMarker>
+                )}
+                {activeTasks.map((t, idx) => (
+                  <React.Fragment key={t.id}>
+                    <CircleMarker center={[t.pickupLatitude, t.pickupLongitude]} radius={9} pathOptions={{ color: '#c2410c', fillColor: '#F05A0A', fillOpacity: 0.9 }}>
+                      <Popup>
+                        <strong>Pickup #{idx + 1}: {t.donorName}</strong>
+                        <br />
+                        {t.donationTitle} ({t.pickupAddress})
+                      </Popup>
+                    </CircleMarker>
+                    <CircleMarker
+                      center={[t.deliveryLatitude ?? dropoffPos[0], t.deliveryLongitude ?? dropoffPos[1]]}
+                      radius={9}
+                      pathOptions={{ color: '#183D29', fillColor: '#245B38', fillOpacity: 0.9 }}
+                    >
+                      <Popup>
+                        <strong>Drop-off #{idx + 1}: {t.ngoName}</strong>
+                        <br />
+                        {t.deliveryAddress || 'Verified Shelter'}
+                      </Popup>
+                    </CircleMarker>
+                  </React.Fragment>
+                ))}
+              </MapContainer>
+            </div>
+          </div>
+        );
+      })()}
 
       {loading ? (
         <LoadingSpinner message="Loading your tasks..." />
@@ -157,6 +285,46 @@ export const MyTasksPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* 5-Stage Delivery Progress Bar */}
+              {(() => {
+                const stages = [
+                  'Request Accepted',
+                  'Pickup Started',
+                  'Food Collected',
+                  'On The Way',
+                  'Delivered',
+                ];
+                const activeIdx =
+                  t.status === 'DELIVERED'
+                    ? 4
+                    : t.status === 'PICKED_UP'
+                    ? t.volunteerLatitude
+                      ? 3
+                      : 2
+                    : t.volunteerLatitude
+                    ? 1
+                    : 0;
+                return (
+                  <div className="pt-2 space-y-1.5">
+                    <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                      <span>{stages[activeIdx]}</span>
+                      <span className="text-[#245B38] tabular-nums">{activeIdx + 1} / 5</span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1">
+                      {stages.map((st, idx) => (
+                        <div
+                          key={st}
+                          title={st}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx <= activeIdx ? 'bg-[#245B38]' : 'bg-slate-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Action */}
               <div className="pt-3 border-t border-slate-100 space-y-2">

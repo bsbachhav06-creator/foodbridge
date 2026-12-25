@@ -26,21 +26,23 @@ export const StatCard: React.FC<StatCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-center justify-between">
+    <div className="bg-white dark:bg-[#0D261A] rounded-2xl p-5 border border-black/[0.08] dark:border-emerald-900/50 shadow-sm hover:shadow-md transition-all">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{title}</p>
             {isEstimate && (
-              <span className="text-[10px] font-medium bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">
+              <span className="text-[10px] font-bold bg-orange-50 text-[#F05A0A] border border-orange-200/70 px-1.5 py-0.5 rounded-full">
                 Est.
               </span>
             )}
           </div>
-          <h3 className="text-2xl font-bold text-slate-900 mt-1 tracking-tight">{value}</h3>
+          <h3 className="text-2xl font-extrabold text-[#183D29] dark:text-white mt-1 tracking-tight tabular-nums">
+            {value}
+          </h3>
           {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
         </div>
-        <div className={`p-3 rounded-xl border ${colorStyles[color]}`}>
+        <div className={`p-3 rounded-xl border ${colorStyles[color]} shrink-0`}>
           {icon}
         </div>
       </div>

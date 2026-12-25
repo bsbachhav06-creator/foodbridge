@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dashboardApi, donationApi } from '../../api/client';
-import { DonorDashboardResponse, DonationResponse } from '../../types';
+import { dashboardApi, donationApi, scheduleApi } from '../../api/client';
+import { DonorDashboardResponse, RecurringSchedule } from '../../types';
+import { CalendarClock, Trash2, Play } from 'lucide-react';
 import { StatCard } from '../../components/StatCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CategoryBadge } from '../../components/CategoryBadge';
@@ -23,14 +24,25 @@ import {
 
 export const DonorDashboardPage: React.FC = () => {
   const [data, setData] = useState<DonorDashboardResponse | null>(null);
+  const [schedules, setSchedules] = useState<RecurringSchedule[]>([]);
+  const [schTitle, setSchTitle] = useState('');
+  const [schDays, setSchDays] = useState('MON, WED, FRI');
+  const [schTime, setSchTime] = useState('21:30');
+  const [schServings, setSchServings] = useState(40);
   const [loading, setLoading] = useState(true);
   const [activeQrAssignmentId, setActiveQrAssignmentId] = useState<number | null>(null);
 
   const fetchDashboard = async () => {
     try {
-      const res = await dashboardApi.getDonor();
+      const [res, schRes] = await Promise.all([
+        dashboardApi.getDonor(),
+        scheduleApi.getMy().catch(() => null),
+      ]);
       if (res.data.success) {
         setData(res.data.data);
+      }
+      if (schRes?.data?.success) {
+        setSchedules(schRes.data.data);
       }
     } catch (e) {
       console.error('Failed to load donor dashboard', e);
@@ -205,6 +217,122 @@ export const DonorDashboardPage: React.FC = () => {
             actionText="Post Surplus Food"
             onAction={() => window.location.assign('/donor/create')}
           />
+        )}
+      </div>
+
+      {/* Predictive Recurring Surplus Scheduler */}
+      <div className="bg-white rounded-2xl border border-black/[0.08] shadow-sm p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#245B38] text-white flex items-center justify-center shrink-0">
+              <CalendarClock className="w-4 h-4 text-amber-300" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-[#183D29]">
+                Predictive Recurring Surplus Scheduler
+              </h3>
+              <p className="text-xs text-slate-500">
+                Save regular kitchen surplus windows so partner NGOs can pre-book recurring pickups.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!schTitle.trim()) return;
+            try {
+              const res = await scheduleApi.create({
+                title: schTitle,
+                daysOfWeek: schDays,
+                pickupTime: schTime,
+                numberOfServings: schServings,
+                estimatedWeightKg: Math.round(schServings * 0.4 * 10) / 10,
+              });
+              if (res.data.success) {
+                setSchedules((prev) => [res.data.data, ...prev]);
+                setSchTitle('');
+              }
+            } catch (err: any) {
+              alert(err.response?.data?.message || 'Failed to save schedule');
+            }
+          }}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-3"
+        >
+          <input
+            type="text"
+            required
+            value={schTitle}
+            onChange={(e) => setSchTitle(e.target.value)}
+            placeholder="Recurring batch name (e.g. Friday Night Buffet Veg Rice)"
+            className="sm:col-span-5 px-3.5 py-2 rounded-xl border border-slate-200 text-xs bg-[#F8FAF7]"
+          />
+          <input
+            type="text"
+            value={schDays}
+            onChange={(e) => setSchDays(e.target.value)}
+            placeholder="Days (MON, WED, FRI)"
+            className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F8FAF7]"
+          />
+          <input
+            type="time"
+            value={schTime}
+            onChange={(e) => setSchTime(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-[#F8FAF7]"
+          />
+          <input
+            type="number"
+            min={5}
+            value={schServings}
+            onChange={(e) => setSchServings(Number(e.target.value))}
+            className="sm:col-span-1 px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-[#F8FAF7]"
+          />
+          <button
+            type="submit"
+            className="sm:col-span-2 px-4 py-2 rounded-xl bg-[#245B38] hover:bg-[#183D29] text-white text-xs font-bold transition"
+          >
+            + Add Schedule
+          </button>
+        </form>
+
+        {schedules.length > 0 && (
+          <div className="divide-y divide-slate-100">
+            {schedules.map((s) => (
+              <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-bold text-slate-900">{s.title}</p>
+                  <p className="text-slate-500">
+                    {s.daysOfWeek} at {s.pickupTime} • {s.numberOfServings} servings ({s.estimatedWeightKg} kg)
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await scheduleApi.triggerNow(s.id);
+                      fetchDashboard();
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F05A0A] hover:bg-[#d94e07] text-white font-bold transition"
+                  >
+                    <Play className="w-3 h-3" />
+                    Publish Live Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await scheduleApi.remove(s.id);
+                      setSchedules((prev) => prev.filter((item) => item.id !== s.id));
+                    }}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                    title="Delete schedule"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

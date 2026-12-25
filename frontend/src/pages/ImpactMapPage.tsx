@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { Link } from 'react-router-dom';
+import { MapContainer, TileLayer, CircleMarker, Circle, Popup } from 'react-leaflet';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { dashboardApi } from '../api/client';
 import { DetailedImpactResponse } from '../types';
@@ -20,6 +21,7 @@ export const ImpactMapPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [layerFilter, setLayerFilter] = useState<'ALL' | 'DONATION' | 'NGO' | 'EMERGENCY'>('ALL');
+  const [showHeatZones, setShowHeatZones] = useState(true);
 
   useEffect(() => {
     const fetchImpact = async () => {
@@ -62,9 +64,13 @@ export const ImpactMapPage: React.FC = () => {
     donations: count,
   }));
 
-  const markerColor = (type: string) => {
-    if (type === 'DONATION') return '#146B3A';
-    if (type === 'NGO') return '#0284c7';
+  const markerColor = (type: string, status?: string) => {
+    if (type === 'DONATION') {
+      if (status === 'CLAIMED' || status === 'PICKED_UP') return '#F05A0A';
+      if (status === 'DELIVERED') return '#0284c7';
+      return '#245B38';
+    }
+    if (type === 'NGO') return '#0ea5e9';
     return '#e11d48';
   };
 
@@ -163,40 +169,90 @@ export const ImpactMapPage: React.FC = () => {
                 onClick={() => setLayerFilter(tab.key)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   layerFilter === tab.key
-                    ? 'bg-[#0E4D2D] text-white'
+                    ? 'bg-[#245B38] text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setShowHeatZones((h) => !h)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                showHeatZones
+                  ? 'bg-orange-50 text-[#F05A0A] border-orange-200'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              }`}
+            >
+              {showHeatZones ? '● Zero-Waste Heat Zones ON' : '○ Heat Zones OFF'}
+            </button>
           </div>
         </div>
 
-        <div className="h-[420px] w-full rounded-xl overflow-hidden border border-slate-200">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#245B38]" /> Available Food
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#F05A0A]" /> Claimed / In Transit
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0284c7]" /> Delivered / Verified NGOs
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#e11d48]" /> Urgent Hunger Zone
+          </span>
+        </div>
+
+        <div className="h-[440px] w-full rounded-xl overflow-hidden border border-slate-200">
           <MapContainer center={[19.076, 72.8777]} zoom={11} className="h-full w-full">
             <TileLayer
               attribution="&copy; OpenStreetMap contributors"
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            {showHeatZones &&
+              data.mapPoints
+                .filter((pt) => pt.type === 'DONATION' || pt.type === 'EMERGENCY')
+                .map((pt) => (
+                  <Circle
+                    key={`heat-${pt.type}-${pt.id}`}
+                    center={[pt.latitude, pt.longitude]}
+                    radius={pt.type === 'EMERGENCY' ? 1800 : 1200}
+                    pathOptions={{
+                      color: pt.type === 'EMERGENCY' ? '#e11d48' : '#245B38',
+                      fillColor: pt.type === 'EMERGENCY' ? '#e11d48' : '#245B38',
+                      fillOpacity: 0.1,
+                      weight: 1,
+                    }}
+                  />
+                ))}
             {filteredPoints.map((pt) => (
               <CircleMarker
                 key={`${pt.type}-${pt.id}`}
                 center={[pt.latitude, pt.longitude]}
                 radius={9}
                 pathOptions={{
-                  color: markerColor(pt.type),
-                  fillColor: markerColor(pt.type),
-                  fillOpacity: 0.75,
+                  color: markerColor(pt.type, pt.status),
+                  fillColor: markerColor(pt.type, pt.status),
+                  fillOpacity: 0.82,
                 }}
               >
                 <Popup>
-                  <div className="text-xs space-y-1">
+                  <div className="text-xs space-y-1.5 min-w-[175px]">
                     <span className="font-bold uppercase text-[10px] px-1.5 py-0.5 rounded bg-slate-100">
                       {pt.type} • {pt.status}
                     </span>
                     <p className="font-bold text-slate-900">{pt.title}</p>
                     <p className="text-slate-600">{pt.subtitle}</p>
+                    {pt.type === 'DONATION' && (
+                      <Link
+                        to={`/donor/donations/${pt.id}`}
+                        className="inline-block mt-1 px-2.5 py-1 rounded-lg bg-[#245B38] text-white text-[11px] font-bold"
+                      >
+                        Inspect / Claim →
+                      </Link>
+                    )}
                   </div>
                 </Popup>
               </CircleMarker>

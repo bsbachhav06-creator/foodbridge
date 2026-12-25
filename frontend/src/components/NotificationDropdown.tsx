@@ -6,7 +6,7 @@ import { NotificationResponse } from '../types';
 export const NotificationDropdown: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'SURPLUS' | 'DELIVERY' | 'EMERGENCY' | 'BADGE'>('ALL');
 
   const fetchNotifications = async () => {
     try {
@@ -26,6 +26,15 @@ export const NotificationDropdown: React.FC = () => {
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const filteredNotifications = notifications.filter((n) => {
+    if (categoryFilter === 'ALL') return true;
+    const text = `${n.title} ${n.message}`.toLowerCase();
+    if (categoryFilter === 'SURPLUS') return text.includes('surplus') || text.includes('available') || text.includes('expir') || text.includes('claimed');
+    if (categoryFilter === 'DELIVERY') return text.includes('pickup') || text.includes('deliver') || text.includes('volunteer') || text.includes('qr');
+    if (categoryFilter === 'EMERGENCY') return text.includes('emergency') || text.includes('urgent') || text.includes('critical');
+    return text.includes('badge') || text.includes('level') || text.includes('achievement') || text.includes('points');
+  });
 
   const handleMarkAsRead = async (id: number) => {
     try {
@@ -88,13 +97,36 @@ export const NotificationDropdown: React.FC = () => {
               )}
             </div>
 
+            <div className="px-3 py-2 border-b border-slate-100 flex gap-1 overflow-x-auto bg-white">
+              {[
+                { key: 'ALL' as const, label: 'All' },
+                { key: 'SURPLUS' as const, label: 'Surplus' },
+                { key: 'DELIVERY' as const, label: 'Deliveries' },
+                { key: 'EMERGENCY' as const, label: 'Urgent' },
+                { key: 'BADGE' as const, label: 'Badges' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap ${
+                    categoryFilter === tab.key
+                      ? 'bg-[#245B38] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
-              {notifications.length === 0 ? (
+              {filteredNotifications.length === 0 ? (
                 <div className="p-6 text-center text-slate-400 text-sm">
-                  No notifications yet.
+                  No notifications in this category.
                 </div>
               ) : (
-                notifications.map((n) => (
+                filteredNotifications.map((n) => (
                   <div
                     key={n.id}
                     onClick={() => !n.isRead && handleMarkAsRead(n.id)}

@@ -1,18 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dashboardApi, donationApi } from '../api/client';
-import { ImpactStatsResponse, DonationResponse, FoodCategory } from '../types';
-import { StatCard } from '../components/StatCard';
+import { dashboardApi, donationApi, storyApi } from '../api/client';
+import { ImpactStatsResponse, DonationResponse, FoodCategory, RescueStory } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryBadge } from '../components/CategoryBadge';
 import { ExpireFoodAlert } from '../components/ExpireFoodAlert';
 import { NearestNgoModal } from '../components/NearestNgoModal';
 import { getFoodImageUrl } from '../utils/foodImage';
 import { useAuth } from '../context/AuthContext';
+import { FoodLoopHero } from '../components/FoodLoopHero';
 import {
   AnimatedBackground,
 } from '../components/reactbits/AnimatedBackground';
 import { BlurText } from '../components/reactbits/BlurText';
+import { CardSwap } from '../components/reactbits/CardSwap';
+import { MagicBentoCard } from '../components/reactbits/MagicBento';
+import { ElasticSlider } from '../components/reactbits/ElasticSlider';
 import TextType from '../components/reactbits/TextType';
 import { ShinyText } from '../components/reactbits/ShinyText';
 import { SpotlightCard } from '../components/reactbits/SpotlightCard';
@@ -21,6 +24,12 @@ import { Marquee } from '../components/reactbits/Marquee';
 import { CountUp } from '../components/reactbits/CountUp';
 import { TiltedCard } from '../components/reactbits/TiltedCard';
 import { StarBorder } from '../components/reactbits/StarBorder';
+import { BentoGrid, BentoCard } from '../components/ui/BentoGrid';
+import { BorderBeam } from '../components/ui/BorderBeam';
+import { NumberTicker } from '../components/ui/NumberTicker';
+import { Spotlight, BackgroundBeams } from '../components/ui/BackgroundBeams';
+import { InView, TextEffect } from '../components/ui/MotionPrimitives';
+import { Badge } from '../components/ui/shadcn';
 import {
   Utensils,
   Leaf,
@@ -44,6 +53,9 @@ import {
   Filter,
   Radio,
   MessageSquarePlus,
+  ChefHat,
+  Split,
+  Route,
 } from 'lucide-react';
 import PeekRating from '../components/reactbits/PeekRating';
 
@@ -372,38 +384,6 @@ const SAMPLE_FALLBACK_DONATIONS: DonationResponse[] = [
   },
 ];
 
-function useCountUp(target: number, durationMs = 900): number {
-  const [value, setValue] = useState(0);
-
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced || target <= 0) {
-      setValue(target);
-      return;
-    }
-
-    let frameId = 0;
-    const start = performance.now();
-
-    const step = (now: number) => {
-      const progress = Math.min((now - start) / durationMs, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(target * eased));
-      if (progress < 1) {
-        frameId = requestAnimationFrame(step);
-      }
-    };
-
-    frameId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frameId);
-  }, [target, durationMs]);
-
-  return value;
-}
-
 function formatTimeRemaining(expiresAt: string, nowMs: number): string {
   const diff = new Date(expiresAt).getTime() - nowMs;
   if (diff <= 0) return 'Expired';
@@ -422,6 +402,7 @@ export const HomePage: React.FC = () => {
   const { isAuthenticated, role } = useAuth();
   const [impact, setImpact] = useState<ImpactStatsResponse | null>(null);
   const [donations, setDonations] = useState<DonationResponse[]>([]);
+  const [stories, setStories] = useState<RescueStory[]>([]);
   const [usingFallbackDonations, setUsingFallbackDonations] = useState(false);
 
   // Interactive Hero Dispatch Simulator state
@@ -501,10 +482,14 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [impactRes, donationRes] = await Promise.all([
+        const [impactRes, donationRes, storyRes] = await Promise.all([
           dashboardApi.getImpact(),
           donationApi.getAll(),
+          storyApi.getAll().catch(() => null),
         ]);
+        if (storyRes?.data?.success) {
+          setStories(storyRes.data.data.slice(0, 3));
+        }
         if (impactRes.data.success) {
           setImpact(impactRes.data.data);
         }
@@ -547,11 +532,6 @@ export const HomePage: React.FC = () => {
     ? impact.activeDonors + impact.activeNgos + impact.activeVolunteers
     : 38;
 
-  const animatedMeals = useCountUp(targetMeals);
-  const animatedFoodKg = useCountUp(targetFoodKg);
-  const animatedCo2Kg = useCountUp(targetCo2Kg);
-  const animatedNetwork = useCountUp(targetNetwork);
-
   const filteredDonations = useMemo(() => {
     return donations
       .filter((d) => (categoryFilter === 'ALL' ? true : d.foodCategory === categoryFilter))
@@ -569,8 +549,6 @@ export const HomePage: React.FC = () => {
   const annualCo2Tons = ((monthlyCo2Kg * 12) / 1000).toFixed(1);
   const equivalentTrees = Math.round((monthlyCo2Kg * 12) / 21);
 
-  const activeStep = DISPATCH_STEPS[activeStepIdx];
-  const ActiveStepIcon = activeStep.icon;
   const activeRoleInfo = ROLE_TABS.find((t) => t.key === selectedRoleTab) || ROLE_TABS[0];
 
   const dashboardRoute =
@@ -584,114 +562,113 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="space-y-16 pb-20">
-      {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-slate-50 via-white to-slate-50 pt-8 pb-20 border-b border-slate-200/70">
-        <AnimatedBackground variant="particles" mood="emerald" />
+      <FoodLoopHero />
+
+      {/* 1. UNIFIED HERO SHOWCASE (Aceternity Spotlight + BackgroundBeams + Magic UI BorderBeam + Motion Primitives) */}
+      <section id="live-platform" className="relative overflow-hidden bg-gradient-to-b from-[#F8FAF7] via-white to-[#F8FAF7] dark:from-[#07160F] dark:via-[#0B2117] dark:to-[#07160F] pt-10 pb-20 border-b border-black/[0.07] dark:border-emerald-900/50">
+        <Spotlight />
+        <BackgroundBeams />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-center lg:justify-start items-center mb-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-emerald-200 shadow-sm text-xs font-bold tracking-wide">
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          <div className="flex justify-center lg:justify-start items-center mb-8">
+            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/85 dark:bg-[#0D261A]/85 backdrop-blur-md border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm text-xs font-bold tracking-wide">
+              <span className="flex h-2.5 w-2.5 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#39ff14] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#245B38]"></span>
               </span>
-              <ShinyText text="Live Food Rescue Network • QR Chain of Custody" />
+              <ShinyText text="Live Food Rescue Ecosystem • QR Chain of Custody" />
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Left Copy & CTAs */}
             <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-slate-900 tracking-tight leading-[1.12]">
-                <BlurText text="Rescue Surplus Food." />{' '}
-                <span className="block sm:inline text-[#146B3A]">
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold text-[#18251D] dark:text-white tracking-tight leading-[1.08]">
+                <TextEffect text="Don't Let Good Food" />{' '}
+                <span className="block sm:inline text-[#F05A0A]">
                   <TextType
                     as="span"
-                    text={['Feed Communities', 'Eliminate Food Waste', 'Empower Local NGOs']}
+                    text={['Go to Waste.', 'Go Unclaimed.', 'Sit in Kitchens.']}
                     typingSpeed={65}
                     deletingSpeed={35}
-                    pauseDuration={2200}
+                    pauseDuration={2400}
                     cursorStyle="bar"
-                    cursorColor="#146B3A"
+                    cursorColor="#F05A0A"
                     typeEffect="blur"
                     className="font-extrabold"
                   />
-                </span>{' '}
-                <BlurText text="in Real Time." delayMs={95} />
+                </span>
               </h1>
 
-              <p className="text-lg text-slate-600 max-w-2xl leading-relaxed mx-auto lg:mx-0">
-                FoodBridge connects restaurants, hotels, and caterers with verified NGOs and volunteer drivers using geo-radius matching and single-use cryptographic QR verification.
+              <p className="text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed mx-auto lg:mx-0">
+                Connecting surplus food with communities in need. One donation, thousands of possibilities—powered by geo-radius matching, AI meal planning, and cryptographic QR verification.
               </p>
 
-              {/* Magnetic CTAs */}
+              {/* Primary CTAs */}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
+                <Magnet>
+                  <Link
+                    to={isAuthenticated ? '/donor/create' : '/register?role=DONOR'}
+                    className="px-6 py-3.5 rounded-xl text-base font-semibold text-white bg-[#245B38] hover:bg-[#183D29] shadow-lg shadow-[#245B38]/25 transition inline-flex items-center gap-2"
+                  >
+                    <Utensils className="w-4 h-4" />
+                    Donate Surplus Food
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </Magnet>
+                <Magnet>
+                  <Link
+                    to={isAuthenticated ? '/ngo/nearby' : '/impact-map'}
+                    className="px-6 py-3.5 rounded-xl text-base font-semibold text-white bg-[#F05A0A] hover:bg-[#d94e07] shadow-lg shadow-[#F05A0A]/25 transition inline-flex items-center gap-2"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    Find Food for NGOs
+                  </Link>
+                </Magnet>
                 {!isAuthenticated ? (
-                  <>
-                    <Magnet>
-                      <Link
-                        to="/login"
-                        className="px-6 py-3.5 rounded-xl text-base font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/25 transition inline-flex items-center gap-2"
-                      >
-                        <Zap className="w-4 h-4" />
-                        Launch Live Demo
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
-                    </Magnet>
-                    <Link
-                      to="/register?role=DONOR"
-                      className="px-6 py-3.5 rounded-xl text-base font-semibold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 transition"
-                    >
-                      Donate Surplus
-                    </Link>
-                    <Link
-                      to="/register?role=NGO"
-                      className="px-5 py-3.5 rounded-xl text-base font-semibold text-slate-700 bg-white/90 border border-slate-300 hover:bg-slate-50 shadow-sm transition"
-                    >
-                      Join as NGO
-                    </Link>
-                  </>
+                  <Link
+                    to="/login"
+                    className="px-5 py-3.5 rounded-xl text-base font-semibold text-[#183D29] dark:text-white bg-white/90 dark:bg-[#0D261A]/90 backdrop-blur-md border border-black/15 dark:border-emerald-800/60 hover:bg-slate-50 shadow-sm transition inline-flex items-center gap-1.5"
+                  >
+                    <Zap className="w-4 h-4 text-[#F05A0A]" />
+                    Launch Live Demo
+                  </Link>
                 ) : (
-                  <Magnet>
-                    <Link
-                      to={dashboardRoute}
-                      className="px-6 py-3.5 rounded-xl text-base font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-600/25 transition inline-flex items-center gap-2"
-                    >
-                      Open Your Dashboard
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </Magnet>
+                  <Link
+                    to={dashboardRoute}
+                    className="px-5 py-3.5 rounded-xl text-base font-semibold text-[#183D29] dark:text-white bg-white/90 dark:bg-[#0D261A]/90 backdrop-blur-md border border-black/15 dark:border-emerald-800/60 hover:bg-slate-50 shadow-sm transition"
+                  >
+                    Open Dashboard
+                  </Link>
                 )}
               </div>
 
               {/* Trust Badges */}
-              <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Admin-Verified NGOs
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <QrCode className="w-4 h-4 text-emerald-600" />
-                  2-Stage QR Handshake
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-emerald-600" />
-                  Haversine Geo-Matching
-                </span>
+              <div className="pt-4 border-t border-black/[0.08] dark:border-emerald-900/50 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
+                <Badge variant="emerald">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Admin-Verified NGOs
+                </Badge>
+                <Badge variant="orange">
+                  <QrCode className="w-3.5 h-3.5" /> 2-Stage QR Handshake
+                </Badge>
+                <Badge variant="outline">
+                  <MapPin className="w-3.5 h-3.5 text-[#245B38]" /> Haversine Geo-Matching
+                </Badge>
               </div>
             </div>
 
-            {/* Right Interactive Live Dispatch Simulator */}
+            {/* Right Interactive Live Dispatch Simulator with Magic UI BorderBeam */}
             <div className="lg:col-span-5">
-              <SpotlightCard className="mx-auto max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl shadow-slate-900/10 border border-slate-200/90 p-6">
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="relative mx-auto max-w-md bg-white/90 dark:bg-[#0D261A]/90 backdrop-blur-xl rounded-3xl shadow-2xl shadow-slate-900/10 border border-black/[0.08] dark:border-emerald-800/60 p-6 overflow-hidden">
+                <BorderBeam duration={10} />
+                <div className="relative z-10 space-y-5">
+                  <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-emerald-900/50">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold shadow-sm">
-                        <Radio className="w-5 h-5" />
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#183D29] to-[#245B38] text-white flex items-center justify-center font-bold shadow-sm">
+                        <Radio className="w-5 h-5 text-amber-300" />
                       </div>
                       <div>
-                        <h2 className="text-sm font-bold text-slate-900">Interactive Rescue Simulator</h2>
+                        <h2 className="text-sm font-bold text-[#18251D] dark:text-white">Interactive Rescue Simulator</h2>
                         <p className="text-xs text-slate-500">Click any stage to inspect live flow</p>
                       </div>
                     </div>
@@ -699,7 +676,7 @@ export const HomePage: React.FC = () => {
                       type="button"
                       onClick={() => setAutoCycle((prev) => !prev)}
                       aria-label={autoCycle ? 'Pause simulation' : 'Play simulation'}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-[#133524] text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition"
                     >
                       {autoCycle ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                       {autoCycle ? 'Pause' : 'Play'}
@@ -720,8 +697,8 @@ export const HomePage: React.FC = () => {
                         }}
                         className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition text-center border ${
                           idx === activeStepIdx
-                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            ? 'bg-[#245B38] text-white border-[#245B38] shadow-sm'
+                            : 'bg-slate-50 dark:bg-[#091D13] text-slate-600 dark:text-slate-300 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         0{step.id}. {step.role.split(' ')[0]}
@@ -729,30 +706,46 @@ export const HomePage: React.FC = () => {
                     ))}
                   </div>
 
-                  {/* Active Stage Detail Card */}
-                  <div className={`p-4 rounded-2xl border transition-colors ${activeStep.accentBg}`}>
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center">
-                          <ActiveStepIcon className={`w-5 h-5 ${activeStep.iconColor}`} />
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">{activeStep.title}</p>
-                          <p className="text-xs font-medium text-slate-600">{activeStep.subtitle}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${activeStep.badgeClass}`}
-                      >
-                        {activeStep.badge}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-700 leading-relaxed mt-2">{activeStep.detail}</p>
-                    <div className="mt-3 pt-2.5 border-t border-black/5 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                      <span>{activeStep.meta}</span>
-                      <span className="text-emerald-700">Step {activeStep.id} / 4</span>
-                    </div>
-                  </div>
+                  {/* Interactive 3D CardSwap Stage Stack */}
+                  <CardSwap
+                    activeIndex={activeStepIdx}
+                    onSelectIndex={(idx) => {
+                      setActiveStepIdx(idx);
+                      setAutoCycle(false);
+                    }}
+                    paused={!autoCycle}
+                    cards={DISPATCH_STEPS.map((st) => {
+                      const StIcon = st.icon;
+                      return {
+                        id: st.id,
+                        content: (
+                          <div className={`p-4 rounded-2xl border shadow-sm transition-colors ${st.accentBg}`}>
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center">
+                                  <StIcon className={`w-5 h-5 ${st.iconColor}`} />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-bold text-slate-900">{st.title}</p>
+                                  <p className="text-xs font-medium text-slate-600">{st.subtitle}</p>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.badgeClass}`}
+                              >
+                                {st.badge}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed mt-2">{st.detail}</p>
+                            <div className="mt-3 pt-2.5 border-t border-black/5 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                              <span>{st.meta}</span>
+                              <span className="text-[#245B38]">Step {st.id} / 4</span>
+                            </div>
+                          </div>
+                        ),
+                      };
+                    })}
+                  />
 
                   {/* Mini Timeline Overview */}
                   <div className="space-y-2">
@@ -766,17 +759,17 @@ export const HomePage: React.FC = () => {
                             setActiveStepIdx(idx);
                             setAutoCycle(false);
                           }}
-                          className="w-full flex items-center justify-between text-left px-3 py-2 rounded-xl hover:bg-slate-50 transition"
+                          className="w-full flex items-center justify-between text-left px-3 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-[#133524] transition"
                         >
                           <div className="flex items-center gap-2.5">
                             <CheckCircle2
                               className={`w-4 h-4 shrink-0 ${
-                                isCompleted ? 'text-emerald-600' : 'text-slate-300'
+                                isCompleted ? 'text-[#245B38] dark:text-emerald-400' : 'text-slate-300'
                               }`}
                             />
                             <span
                               className={`text-xs font-semibold ${
-                                idx === activeStepIdx ? 'text-slate-900' : 'text-slate-500'
+                                idx === activeStepIdx ? 'text-slate-900 dark:text-white' : 'text-slate-500'
                               }`}
                             >
                               {step.title}
@@ -788,64 +781,147 @@ export const HomePage: React.FC = () => {
                     })}
                   </div>
                 </div>
-              </SpotlightCard>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. LIVE IMPACT COUNTERS WITH SPOTLIGHT CARDS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-8">
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Real-Time Telemetry</span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Platform Social &amp; Environmental Impact
-          </h2>
-          <p className="text-sm text-slate-500 mt-1.5">
-            Aggregated in real-time from QR-verified deliveries across the FoodBridge network.
-          </p>
-        </div>
+      {/* 2. BESPOKE IMPACT LEDGER (Magic UI NumberTicker + Motion Primitives InView) */}
+      <InView>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-white dark:bg-[#0D261A] border border-black/[0.08] dark:border-emerald-900/50 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-black/[0.07]">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#F05A0A]">Real-Time Telemetry</span>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#183D29] dark:text-white tracking-tight mt-1">
+                  Food Rescue Impact Ledger
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 max-w-sm">
+                Aggregated live from cryptographic QR-verified deliveries across FoodBridge partner kitchens and shelters.
+              </p>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <SpotlightCard className="rounded-xl">
-            <StatCard
-              title="Total Meals Saved"
-              value={animatedMeals.toLocaleString()}
-              subtitle="Distributed to shelters & families"
-              icon={<Utensils className="w-6 h-6" />}
-              color="emerald"
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-black/[0.07] pt-6">
+              <div className="py-3 lg:px-6 first:pl-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Utensils className="w-3.5 h-3.5 text-[#245B38]" />
+                  Meals Rescued
+                </p>
+                <p className="text-3xl sm:text-4xl font-extrabold text-[#183D29] dark:text-white mt-2">
+                  <NumberTicker value={targetMeals} />
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Served to community shelters</p>
+              </div>
+
+              <div className="py-3 px-4 lg:px-6">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5 text-[#F05A0A]" />
+                  Food Saved
+                </p>
+                <p className="text-3xl sm:text-4xl font-extrabold text-[#183D29] dark:text-white mt-2">
+                  <NumberTicker value={targetFoodKg} suffix=" kg" />
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Diverted from landfills</p>
+              </div>
+
+              <div className="py-3 lg:px-6">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Leaf className="w-3.5 h-3.5 text-[#245B38]" />
+                  Est. CO₂ Avoided
+                </p>
+                <p className="text-3xl sm:text-4xl font-extrabold text-[#F05A0A] mt-2">
+                  <NumberTicker value={targetCo2Kg} suffix=" kg" />
+                </p>
+                <p className="text-xs text-slate-500 mt-1">2.5 kg CO₂e per kg food saved</p>
+              </div>
+
+              <div className="py-3 px-4 lg:px-6 last:pr-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#245B38]" />
+                  Active Network
+                </p>
+                <p className="text-3xl sm:text-4xl font-extrabold text-[#183D29] dark:text-white mt-2">
+                  <NumberTicker value={targetNetwork} />
+                </p>
+                <p className="text-xs text-slate-500 mt-1">Donors, NGOs &amp; couriers</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </InView>
+
+      {/* 2B. INTERACTIVE MAGIC UI BENTO GRID FEATURE ARCHITECTURE */}
+      <InView>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#F05A0A]">
+                Zero-Waste Infrastructure
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#183D29] dark:text-white tracking-tight mt-1">
+                Built for Speed, Safety &amp; Real Logistics
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 max-w-md">
+              Every module connects live kitchens, verified NGOs, and cold-chain couriers without manual friction.
+            </p>
+          </div>
+
+          <BentoGrid>
+            <BentoCard
+              className="md:col-span-2"
+              badge="AI Matching"
+              name="Smart NGO Matching & Split-Batch Claiming"
+              description="Rank shelters automatically by Haversine distance, category fit, and urgency—or split 150-meal wedding banquets across multiple nearby NGOs in 1 click."
+              icon={<Sparkles className="w-5 h-5" />}
+              href="/impact-map"
+              cta="Explore Live Network"
+              background={
+                <img
+                  src="/images/food/thali-boxes.jpg"
+                  alt=""
+                  loading="lazy"
+                  className="absolute right-0 top-0 h-full w-1/2 object-cover opacity-15 [mask-image:linear-gradient(to_left,black,transparent)]"
+                />
+              }
             />
-          </SpotlightCard>
-          <SpotlightCard className="rounded-xl" spotlightColor="rgba(59, 130, 246, 0.14)">
-            <StatCard
-              title="Surplus Food Rescued"
-              value={`${animatedFoodKg.toLocaleString()} kg`}
-              subtitle="Diverted from urban landfills"
-              icon={<Scale className="w-6 h-6" />}
-              color="blue"
+            <BentoCard
+              badge="Trust & Audit"
+              name="Cryptographic QR & SHA-256 Ledger"
+              description="2-stage Pickup & Delivery QR handshakes prevent duplicate claims and generate verifiable ESG & Section 80G rescue certificates."
+              icon={<QrCode className="w-5 h-5" />}
+              href="/safety"
+              cta="Review Safety Protocol"
             />
-          </SpotlightCard>
-          <SpotlightCard className="rounded-xl" spotlightColor="rgba(245, 158, 11, 0.14)">
-            <StatCard
-              title="Estimated CO₂ Avoided"
-              value={`${animatedCo2Kg.toLocaleString()} kg`}
-              subtitle="2.5 kg CO₂e per kg food saved"
-              icon={<Leaf className="w-6 h-6" />}
-              color="amber"
-              isEstimate={true}
+            <BentoCard
+              badge="Logistics"
+              name="Multi-Stop Milk-Run Dispatch"
+              description="Volunteers optimize pickup routes by earliest expiry (FEFO), share live GPS, and match cold-chain equipment readiness (+12 score boost)."
+              icon={<Route className="w-5 h-5" />}
+              href="/login"
+              cta="Open Volunteer Portal"
             />
-          </SpotlightCard>
-          <SpotlightCard className="rounded-xl" spotlightColor="rgba(99, 102, 241, 0.14)">
-            <StatCard
-              title="Active Network"
-              value={animatedNetwork.toLocaleString()}
-              subtitle="Verified donors, NGOs & drivers"
-              icon={<Users className="w-6 h-6" />}
-              color="indigo"
+            <BentoCard
+              badge="NGO Kitchen"
+              name="AI Shelter Meal-Stretching Planner"
+              description="Turn claimed surplus ingredients into scaled shelter menus with per-serving nutrition, allergen alerts, and zero-waste prep steps."
+              icon={<ChefHat className="w-5 h-5" />}
+              href="/login"
+              cta="Try NGO Meal Planner"
             />
-          </SpotlightCard>
-        </div>
-      </section>
+            <BentoCard
+              badge="Urgent"
+              name="Flash Rescue & Standing Wishlists"
+              description="Batches under 90 minutes escalate automatically while NGOs broadcast recurring beneficiary meal demand to nearby restaurants."
+              icon={<Split className="w-5 h-5" />}
+              href="/emergency"
+              cta="View Demand Board"
+            />
+          </BentoGrid>
+        </section>
+      </InView>
 
       {/* 3. INTERACTIVE IMPACT & CO2 CALCULATOR */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -876,15 +952,13 @@ export const HomePage: React.FC = () => {
                       <CountUp to={weeklyMeals} durationMs={400} /> meals
                     </span>
                   </div>
-                  <input
-                    id="meals-slider"
-                    type="range"
+                  <ElasticSlider
                     min={50}
                     max={5000}
                     step={50}
                     value={weeklyMeals}
-                    onChange={(e) => setWeeklyMeals(Number(e.target.value))}
-                    className="w-full accent-[#146B3A] cursor-pointer h-2 bg-slate-700 rounded-lg"
+                    onChange={(val) => setWeeklyMeals(val)}
+                    ariaLabel="Surplus Meals Rescued per Week"
                   />
                   <div className="flex flex-wrap gap-2 pt-1">
                     {[
@@ -1358,6 +1432,133 @@ export const HomePage: React.FC = () => {
               </SpotlightCard>
             ))}
         </div>
+      </section>
+
+      {/* 5C. ASYMMETRIC MAGIC BENTO: LIVE MAP PREVIEW, CHALLENGES & RESCUE STORIES */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <MagicBentoCard
+            glowColor="rgba(240, 90, 10, 0.18)"
+            className="lg:col-span-7 bg-gradient-to-br from-[#183D29] to-[#245B38] text-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between shadow-lg"
+          >
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-amber-300 text-xs font-bold">
+                <MapPin className="w-3.5 h-3.5" />
+                Live Food Rescue Map &amp; Heat Zones
+              </span>
+              <h2 className="text-2xl font-extrabold tracking-tight">
+                Real-Time Surplus &amp; Shelter Geo-Network
+              </h2>
+              <p className="text-sm text-emerald-100/90 max-w-xl">
+                Explore active food donations color-coded by status (Available, Claimed, Delivered), verified NGOs, and urban hunger heat zones on our interactive OpenStreetMap console.
+              </p>
+            </div>
+            <div className="pt-6 flex flex-wrap items-center gap-3">
+              <Link
+                to="/impact-map"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F05A0A] hover:bg-[#d94e07] text-white text-xs font-bold shadow-md transition"
+              >
+                Open Live Impact Map
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/emergency"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition"
+              >
+                Urgent NGO Demand Board
+              </Link>
+            </div>
+          </MagicBentoCard>
+
+          <MagicBentoCard className="lg:col-span-5 bg-white dark:bg-[#0D281A] rounded-2xl p-7 flex flex-col justify-between shadow-sm">
+            <div className="space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#F05A0A]">
+                Community Challenges
+              </span>
+              <h3 className="text-xl font-extrabold text-[#183D29]">
+                Your community rescued 5,000+ meals this month!
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Join weekly donor sprints and monthly NGO rescue milestones to unlock verified ESG certificates and achievement badges.
+              </p>
+              <div className="space-y-1.5 pt-2">
+                <div className="flex justify-between text-xs font-bold text-[#245B38] tabular-nums">
+                  <span>Monthly Rescue Target</span>
+                  <span>84%</span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-[#F05A0A] rounded-full" style={{ width: '84%' }} />
+                </div>
+              </div>
+            </div>
+            <div className="pt-5">
+              <Link
+                to="/leaderboard"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#245B38] hover:text-[#F05A0A]"
+              >
+                Explore Challenges &amp; Leaderboard
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </MagicBentoCard>
+        </div>
+
+        {/* Community Success Stories */}
+        {stories.length > 0 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#F05A0A]">
+                  Community Success Stories
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#183D29] tracking-tight mt-1">
+                  Recent Food Rescues in Action
+                </h2>
+              </div>
+              <Link
+                to="/stories"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#245B38] hover:text-[#F05A0A]"
+              >
+                View All Rescue Stories
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {stories.map((st) => (
+                <div
+                  key={st.id}
+                  className="bg-white dark:bg-[#0D281A] rounded-2xl border border-black/[0.08] overflow-hidden shadow-sm flex flex-col justify-between"
+                >
+                  {st.imageUrl && (
+                    <div className="h-44 bg-slate-100 overflow-hidden relative">
+                      <img
+                        src={st.imageUrl}
+                        alt={st.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = '/images/food/biryani.jpg';
+                        }}
+                      />
+                      <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#F05A0A] text-white text-[11px] font-bold tabular-nums">
+                        {st.mealsRescued} meals rescued
+                      </span>
+                    </div>
+                  )}
+                  <div className="p-5 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="font-bold text-[#245B38]">{st.authorName}</span>
+                      <span>{st.location}</span>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-[#18251D] line-clamp-2">{st.title}</h3>
+                    <p className="text-xs text-slate-600 line-clamp-2">{st.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 6. BOTTOM CTA BANNER */}

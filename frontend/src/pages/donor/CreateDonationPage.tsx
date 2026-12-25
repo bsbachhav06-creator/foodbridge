@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { donationApi } from '../../api/client';
+import { donationApi, aiApi } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { FoodCategory, StorageCondition } from '../../types';
+import { Stepper } from '../../components/reactbits/Stepper';
 import {
   Utensils,
   PlusCircle,
@@ -12,6 +13,9 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Sparkles,
+  Mic,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const CreateDonationPage: React.FC = () => {
@@ -52,6 +56,63 @@ export const CreateDonationPage: React.FC = () => {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // AI Quick-Post + Stepper + Human Hygiene Checklist states
+  const [quickPrompt, setQuickPrompt] = useState('');
+  const [parsingAi, setParsingAi] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [activeFormStep, setActiveFormStep] = useState(0);
+  const [sealChecked, setSealChecked] = useState(false);
+  const [tempAllergenChecked, setTempAllergenChecked] = useState(false);
+
+  const handleAiParse = async (textOverride?: string) => {
+    const query = (textOverride ?? quickPrompt).trim();
+    if (!query) return;
+    setParsingAi(true);
+    try {
+      const res = await aiApi.parseDonation(query);
+      if (res.data.success) {
+        const p = res.data.data;
+        setTitle(p.title);
+        setFoodCategory(p.foodCategory);
+        setVegetarian(p.vegetarian);
+        setNumberOfServings(p.numberOfServings);
+        setEstimatedWeightKg(p.estimatedWeightKg);
+        setStorageCondition(p.storageCondition);
+        setPickupAddress(p.pickupAddress);
+        setLatitude(p.latitude);
+        setLongitude(p.longitude);
+        setDescription(p.description);
+        const expDate = new Date(Date.now() + p.expiryHours * 3600000).toISOString().slice(0, 16);
+        setExpiresAt(expDate);
+        setActiveFormStep(1);
+      }
+    } catch {
+      setError('AI Quick-Post could not parse input. Please verify fields below.');
+    } finally {
+      setParsingAi(false);
+    }
+  };
+
+  const handleVoiceInput = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      alert('Voice input requires Chrome or Edge Web Speech API.');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    setListening(true);
+    rec.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setQuickPrompt(transcript);
+      setListening(false);
+      handleAiParse(transcript);
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -124,12 +185,81 @@ export const CreateDonationPage: React.FC = () => {
 
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-10 space-y-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-extrabold text-[#183D29] tracking-tight">
             Post Surplus Food
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Provide accurate quantity, holding temperature, and expiry window for verified NGOs.
+            Use AI Quick-Post or follow the 3-step hygiene intake for verified NGO pickup.
           </p>
+        </div>
+
+        <Stepper
+          steps={[
+            { id: 'info', label: 'Food Details', caption: 'Category & servings' },
+            { id: 'safety', label: 'Safety & Expiry', caption: 'Holding temp & window' },
+            { id: 'verify', label: 'Location & Check', caption: 'GPS & human check' },
+          ]}
+          currentStep={activeFormStep}
+          onStepClick={(idx) => setActiveFormStep(idx)}
+        />
+
+        {/* AI Quick-Post Assistant Bar */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#183D29] to-[#245B38] text-white space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+              <Sparkles className="w-4 h-4" />
+              AI Quick-Post (Text or Voice)
+            </span>
+            <span className="text-[11px] text-emerald-100/80">Auto-fills form fields below</span>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={quickPrompt}
+              onChange={(e) => setQuickPrompt(e.target.value)}
+              placeholder='e.g. "50 plates hot veg biryani in Bandra, expires in 4 hours"'
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/15 border border-white/25 text-xs text-white placeholder:text-emerald-100/60 focus:outline-none focus:bg-white/20"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleVoiceInput}
+                title="Speak donation details"
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold border border-white/25 transition inline-flex items-center gap-1.5 ${
+                  listening ? 'bg-rose-600 text-white animate-pulse' : 'bg-white/10 hover:bg-white/20 text-white'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                {listening ? 'Listening...' : 'Voice'}
+              </button>
+              <button
+                type="button"
+                disabled={parsingAi || !quickPrompt.trim()}
+                onClick={() => handleAiParse()}
+                className="px-4 py-2.5 rounded-xl bg-[#F05A0A] hover:bg-[#d94e07] text-white text-xs font-bold transition disabled:opacity-50"
+              >
+                {parsingAi ? 'Parsing...' : 'Auto-Fill Form'}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              '60 plates hot veg biryani in Bandra, expires in 4 hours',
+              '40 multigrain bread & sandwich boxes in Andheri, room temp 8 hours',
+            ].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  setQuickPrompt(chip);
+                  handleAiParse(chip);
+                }}
+                className="text-[11px] px-2.5 py-1 rounded-full bg-black/20 hover:bg-black/35 text-emerald-100 transition"
+              >
+                Try: {chip}
+              </button>
+            ))}
+          </div>
         </div>
 
         {error && (
@@ -427,6 +557,44 @@ export const CreateDonationPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Section 6: Mandatory 2-Point Human Hygiene Checklist */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F8FAF7] border border-emerald-200 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#245B38]">
+              <ShieldCheck className="w-4 h-4 text-[#F05A0A]" />
+              Mandatory Human Food Safety Verification
+            </div>
+            <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={sealChecked}
+                onChange={(e) => {
+                  setSealChecked(e.target.checked);
+                  if (e.target.checked && tempAllergenChecked) setActiveFormStep(2);
+                }}
+                className="mt-0.5 rounded border-slate-300 text-[#245B38] focus:ring-[#245B38]"
+              />
+              <span>
+                I confirm all food containers are freshly packed with intact tamper-evident seals and free from contamination.
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={tempAllergenChecked}
+                onChange={(e) => {
+                  setTempAllergenChecked(e.target.checked);
+                  if (e.target.checked && sealChecked) setActiveFormStep(2);
+                }}
+                className="mt-0.5 rounded border-slate-300 text-[#245B38] focus:ring-[#245B38]"
+              />
+              <span>
+                I have physically verified holding temperature (&gt;60°C hot / &lt;5°C chilled) and declared major allergens above.
+              </span>
+            </label>
+          </div>
+
           <div className="pt-4 flex justify-end gap-3">
             <Link
               to="/donor/dashboard"
@@ -436,8 +604,8 @@ export const CreateDonationPage: React.FC = () => {
             </Link>
             <button
               type="submit"
-              disabled={loading}
-              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-md shadow-emerald-600/20 disabled:opacity-50 transition flex items-center gap-2"
+              disabled={loading || !sealChecked || !tempAllergenChecked}
+              className="px-6 py-2.5 bg-[#245B38] hover:bg-[#183D29] text-white rounded-xl text-sm font-semibold shadow-md disabled:opacity-50 transition flex items-center gap-2"
             >
               {loading ? (
                 'Posting Food...'

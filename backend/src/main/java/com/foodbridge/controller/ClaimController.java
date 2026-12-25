@@ -33,6 +33,17 @@ public class ClaimController {
         return ResponseEntity.ok(ApiResponse.ok("Donation claimed successfully", response));
     }
 
+    @PostMapping("/claims/split/{donationId}")
+    @Operation(summary = "Split-claim a portion of a large surplus donation")
+    public ResponseEntity<ApiResponse<ClaimResponse>> splitClaimDonation(
+            @PathVariable Long donationId,
+            @RequestBody java.util.Map<String, Integer> body) {
+        User user = authService.getCurrentAuthenticatedUser();
+        int servings = body.getOrDefault("servings", 25);
+        ClaimResponse response = claimService.splitClaimDonation(donationId, servings, user);
+        return ResponseEntity.ok(ApiResponse.ok("Split batch claimed successfully", response));
+    }
+
     @GetMapping("/claims/my")
     @Operation(summary = "Get NGO claims", description = "Returns active and past claims made by the authenticated NGO.")
     public ResponseEntity<ApiResponse<List<ClaimResponse>>> getMyClaims() {

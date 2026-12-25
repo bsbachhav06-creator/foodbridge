@@ -90,6 +90,11 @@ public class SmartVolunteerService {
                 reasons.add(completedDeliveries + " verified delivery(s) completed");
             }
 
+            if (v.getEquipmentType() != null && !"NONE".equalsIgnoreCase(v.getEquipmentType())) {
+                score += 12;
+                reasons.add("Cold-chain equipped (" + v.getEquipmentType().replace("_", " ").toLowerCase() + ")");
+            }
+
             VolunteerRecommendationResponse rec = new VolunteerRecommendationResponse();
             rec.setVolunteerId(v.getId());
             rec.setFullName(v.getFullName());
@@ -111,6 +116,12 @@ public class SmartVolunteerService {
     @Transactional
     public User updateAvailability(User volunteer, boolean available) {
         volunteer.setAvailableForPickup(available);
+        return userRepository.save(volunteer);
+    }
+
+    @Transactional
+    public User updateEquipment(User volunteer, String equipmentType) {
+        volunteer.setEquipmentType(equipmentType);
         return userRepository.save(volunteer);
     }
 }

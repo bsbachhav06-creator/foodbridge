@@ -26,6 +26,8 @@ public class DataInitializer implements CommandLineRunner {
     private final PickupAssignmentRepository assignmentRepository;
     private final QrVerificationRepository qrRepository;
     private final EmergencyFoodRequestRepository emergencyRepository;
+    private final RescueStoryRepository rescueStoryRepository;
+    private final RecurringScheduleRepository scheduleRepository;
     private final PasswordEncoder passwordEncoder;
     private final QrService qrService;
 
@@ -36,6 +38,8 @@ public class DataInitializer implements CommandLineRunner {
                            PickupAssignmentRepository assignmentRepository,
                            QrVerificationRepository qrRepository,
                            EmergencyFoodRequestRepository emergencyRepository,
+                           RescueStoryRepository rescueStoryRepository,
+                           RecurringScheduleRepository scheduleRepository,
                            PasswordEncoder passwordEncoder,
                            QrService qrService) {
         this.userRepository = userRepository;
@@ -45,6 +49,8 @@ public class DataInitializer implements CommandLineRunner {
         this.assignmentRepository = assignmentRepository;
         this.qrRepository = qrRepository;
         this.emergencyRepository = emergencyRepository;
+        this.rescueStoryRepository = rescueStoryRepository;
+        this.scheduleRepository = scheduleRepository;
         this.passwordEncoder = passwordEncoder;
         this.qrService = qrService;
     }
@@ -389,6 +395,58 @@ public class DataInitializer implements CommandLineRunner {
         er2.setNeededBy(now.plus(10, ChronoUnit.HOURS));
         er2.setStatus(EmergencyRequestStatus.OPEN);
         emergencyRepository.save(er2);
+
+        // Seed Predictive Recurring Surplus Schedule for Demo Donor
+        RecurringSchedule sch1 = new RecurringSchedule();
+        sch1.setDonor(savedDonor);
+        sch1.setTitle("Evening Catering Veg Buffet Surplus");
+        sch1.setFoodCategory(FoodCategory.COOKED_FOOD);
+        sch1.setStorageCondition(StorageCondition.HOT_HELD);
+        sch1.setNumberOfServings(45);
+        sch1.setEstimatedWeightKg(17.5);
+        sch1.setDaysOfWeek("TUE, FRI, SUN");
+        sch1.setPickupTime("21:30");
+        sch1.setPickupAddress("12 Marine Drive, Nariman Point, Mumbai");
+        sch1.setLatitude(18.9256);
+        sch1.setLongitude(72.8242);
+        scheduleRepository.save(sch1);
+
+        // Seed Food Rescue Stories
+        RescueStory s1 = new RescueStory();
+        s1.setAuthorName("Hope Food Bank Foundation");
+        s1.setAuthorRole("NGO");
+        s1.setTitle("120 Wedding Banquet Meals Rescued in Under 35 Minutes");
+        s1.setDescription("Thanks to GreenPlate Bistro and volunteer Alex, 120 hot vegetarian thalis reached our Dadar night shelter before 9:30 PM with zero waste and full QR chain-of-custody.");
+        s1.setImageUrl("/images/food/thali-boxes.jpg");
+        s1.setMealsRescued(120);
+        s1.setLocation("Dadar West, Mumbai");
+        s1.setLikesCount(24);
+        s1.setCreatedAt(now.minus(2, ChronoUnit.DAYS));
+        rescueStoryRepository.save(s1);
+
+        RescueStory s2 = new RescueStory();
+        s2.setAuthorName("GreenPlate Bistro");
+        s2.setAuthorRole("DONOR");
+        s2.setTitle("Weekly Bakery Surplus Powers Community School Breakfast");
+        s2.setDescription("Using FoodBridge's Predictive Surplus Scheduler, our bakery donates 45 fresh multigrain loaves and sandwich platters every Tuesday and Friday morning.");
+        s2.setImageUrl("/images/food/bakery.jpg");
+        s2.setMealsRescued(90);
+        s2.setLocation("Bandra West, Mumbai");
+        s2.setLikesCount(19);
+        s2.setCreatedAt(now.minus(4, ChronoUnit.DAYS));
+        rescueStoryRepository.save(s2);
+
+        RescueStory s3 = new RescueStory();
+        s3.setAuthorName("Alex Fernandes");
+        s3.setAuthorRole("VOLUNTEER");
+        s3.setTitle("Cold-Chain Insulated Delivery Completed for Sion Shelter");
+        s3.setDescription("Picked up 60 fresh fruit cups in chilled boxes and verified both Pickup and Delivery QR codes seamlessly. Proud to cross 180 impact points this month!");
+        s3.setImageUrl("/images/food/fruit-platters.jpg");
+        s3.setMealsRescued(60);
+        s3.setLocation("Sion Circle, Mumbai");
+        s3.setLikesCount(31);
+        s3.setCreatedAt(now.minus(6, ChronoUnit.DAYS));
+        rescueStoryRepository.save(s3);
 
         logger.info("FoodBridge sample data successfully seeded!");
     }

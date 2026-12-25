@@ -23,6 +23,13 @@ import {
   AchievementProfileResponse,
   VolunteerRecommendationResponse,
   DetailedImpactResponse,
+  DonationMessage,
+  RecurringSchedule,
+  ParsedDonationResult,
+  CustodyLedgerBlock,
+  ShelterMealPlan,
+  RescueStory,
+  AiAssistantReply,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -83,6 +90,8 @@ export const donationApi = {
 
 export const claimApi = {
   claim: (donationId: number) => api.post<ApiResponse<ClaimResponse>>(`/api/donations/${donationId}/claim`),
+  splitClaim: (donationId: number, servings: number) =>
+    api.post<ApiResponse<ClaimResponse>>(`/api/claims/split/${donationId}`, { servings }),
   getMy: () => api.get<ApiResponse<ClaimResponse[]>>('/api/claims/my'),
   cancel: (claimId: number) => api.post<ApiResponse<ClaimResponse>>(`/api/claims/${claimId}/cancel`),
 };
@@ -100,6 +109,8 @@ export const pickupApi = {
     api.get<ApiResponse<VolunteerRecommendationResponse[]>>(`/api/pickups/recommended-volunteers/${claimId}`),
   updateAvailability: (available: boolean) =>
     api.put<ApiResponse<{ availableForPickup: boolean }>>('/api/pickups/availability', { available }),
+  updateEquipment: (equipmentType: string) =>
+    api.put<ApiResponse<{ equipmentType: string }>>('/api/pickups/equipment', { equipmentType }),
 };
 
 export const qrApi = {
@@ -137,6 +148,48 @@ export const aiApi = {
     api.post<ApiResponse<void>>(`/api/ai/donations/${donationId}/confirm-match/${ngoId}`),
   getDemandPredictions: () =>
     api.get<ApiResponse<DemandPredictionResponse[]>>('/api/ai/demand-predictions'),
+  parseDonation: (text: string) =>
+    api.post<ApiResponse<ParsedDonationResult>>('/api/ai/parse-donation', { text }),
+  generateMealPlan: (data: {
+    title: string;
+    foodCategory: string;
+    numberOfServings: number;
+    estimatedWeightKg: number;
+    vegetarian: boolean;
+    allergens?: string;
+  }) => api.post<ApiResponse<ShelterMealPlan>>('/api/ai/meal-plan', data),
+  askAssistant: (message: string) =>
+    api.post<ApiResponse<AiAssistantReply>>('/api/ai/assistant', { message }),
+};
+
+export const coordinationApi = {
+  getMessages: (donationId: number) =>
+    api.get<ApiResponse<DonationMessage[]>>(`/api/donations/${donationId}/messages`),
+  postMessage: (donationId: number, message: string) =>
+    api.post<ApiResponse<DonationMessage>>(`/api/donations/${donationId}/messages`, { message }),
+  getCustodyLedger: (donationId: number) =>
+    api.get<ApiResponse<CustodyLedgerBlock[]>>(`/api/donations/${donationId}/custody-ledger`),
+};
+
+export const scheduleApi = {
+  getMy: () => api.get<ApiResponse<RecurringSchedule[]>>('/api/schedules/my'),
+  create: (data: any) => api.post<ApiResponse<RecurringSchedule>>('/api/schedules', data),
+  triggerNow: (id: number) => api.post<ApiResponse<DonationResponse>>(`/api/schedules/${id}/trigger-now`),
+  remove: (id: number) => api.delete<ApiResponse<void>>(`/api/schedules/${id}`),
+};
+
+export const storyApi = {
+  getAll: () => api.get<ApiResponse<RescueStory[]>>('/api/stories'),
+  create: (data: {
+    title: string;
+    description: string;
+    imageUrl?: string;
+    mealsRescued: number;
+    location: string;
+  }) => api.post<ApiResponse<RescueStory>>('/api/stories', data),
+  like: (id: number) => api.post<ApiResponse<RescueStory>>(`/api/stories/${id}/like`),
+  addComment: (id: number, content: string) =>
+    api.post<ApiResponse<RescueStory>>(`/api/stories/${id}/comments`, { content }),
 };
 
 export const emergencyApi = {

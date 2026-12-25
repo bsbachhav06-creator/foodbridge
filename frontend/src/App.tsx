@@ -1,54 +1,67 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
+import { TopConsoleBar } from './components/TopConsoleBar';
 import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { GlobalButtonMagnet } from './components/reactbits/GlobalButtonMagnet';
+import { EmergencyAlertWatcher } from './components/EmergencyAlertWatcher';
+import { AiAssistantWidget } from './components/AiAssistantWidget';
+import { LoadingSpinner } from './components/LoadingSpinner';
 
-// Public pages
+// Eager Home for fast initial landing render
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { FoodSafetyPage } from './pages/FoodSafetyPage';
-import { ImpactMapPage } from './pages/ImpactMapPage';
-import { EmergencyRequestsPage } from './pages/EmergencyRequestsPage';
-import { LeaderboardAndAchievementsPage } from './pages/LeaderboardAndAchievementsPage';
 
-// Donor pages
-import { DonorDashboardPage } from './pages/donor/DonorDashboardPage';
-import { CreateDonationPage } from './pages/donor/CreateDonationPage';
-import { MyDonationsPage } from './pages/donor/MyDonationsPage';
-import { DonationDetailsPage } from './pages/donor/DonationDetailsPage';
+// Lazy-loaded routes for optimal code-splitting
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const FoodSafetyPage = lazy(() => import('./pages/FoodSafetyPage').then((m) => ({ default: m.FoodSafetyPage })));
+const ImpactMapPage = lazy(() => import('./pages/ImpactMapPage').then((m) => ({ default: m.ImpactMapPage })));
+const EmergencyRequestsPage = lazy(() => import('./pages/EmergencyRequestsPage').then((m) => ({ default: m.EmergencyRequestsPage })));
+const LeaderboardAndAchievementsPage = lazy(() => import('./pages/LeaderboardAndAchievementsPage').then((m) => ({ default: m.LeaderboardAndAchievementsPage })));
+const RescueStoriesPage = lazy(() => import('./pages/RescueStoriesPage').then((m) => ({ default: m.RescueStoriesPage })));
 
-// NGO pages
-import { NgoDashboardPage } from './pages/ngo/NgoDashboardPage';
-import { NearbyDonationsPage } from './pages/ngo/NearbyDonationsPage';
-import { ClaimedDonationsPage } from './pages/ngo/ClaimedDonationsPage';
+const DonorDashboardPage = lazy(() => import('./pages/donor/DonorDashboardPage').then((m) => ({ default: m.DonorDashboardPage })));
+const CreateDonationPage = lazy(() => import('./pages/donor/CreateDonationPage').then((m) => ({ default: m.CreateDonationPage })));
+const MyDonationsPage = lazy(() => import('./pages/donor/MyDonationsPage').then((m) => ({ default: m.MyDonationsPage })));
+const DonationDetailsPage = lazy(() => import('./pages/donor/DonationDetailsPage').then((m) => ({ default: m.DonationDetailsPage })));
 
-// Volunteer pages
-import { VolunteerDashboardPage } from './pages/volunteer/VolunteerDashboardPage';
-import { AvailablePickupsPage } from './pages/volunteer/AvailablePickupsPage';
-import { MyTasksPage } from './pages/volunteer/MyTasksPage';
-import { QrScannerPage } from './pages/volunteer/QrScannerPage';
+const NgoDashboardPage = lazy(() => import('./pages/ngo/NgoDashboardPage').then((m) => ({ default: m.NgoDashboardPage })));
+const NearbyDonationsPage = lazy(() => import('./pages/ngo/NearbyDonationsPage').then((m) => ({ default: m.NearbyDonationsPage })));
+const ClaimedDonationsPage = lazy(() => import('./pages/ngo/ClaimedDonationsPage').then((m) => ({ default: m.ClaimedDonationsPage })));
+const NgoMealPlannerPage = lazy(() => import('./pages/ngo/NgoMealPlannerPage').then((m) => ({ default: m.NgoMealPlannerPage })));
+const NgoStandingWishlistsPage = lazy(() => import('./pages/ngo/NgoStandingWishlistsPage').then((m) => ({ default: m.NgoStandingWishlistsPage })));
+const NgoIntakeHubPage = lazy(() => import('./pages/ngo/NgoIntakeHubPage').then((m) => ({ default: m.NgoIntakeHubPage })));
 
-// Admin pages
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { PendingNgosPage } from './pages/admin/PendingNgosPage';
-import { UsersListPage } from './pages/admin/UsersListPage';
-import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
+const VolunteerDashboardPage = lazy(() => import('./pages/volunteer/VolunteerDashboardPage').then((m) => ({ default: m.VolunteerDashboardPage })));
+const AvailablePickupsPage = lazy(() => import('./pages/volunteer/AvailablePickupsPage').then((m) => ({ default: m.AvailablePickupsPage })));
+const MyTasksPage = lazy(() => import('./pages/volunteer/MyTasksPage').then((m) => ({ default: m.MyTasksPage })));
+const QrScannerPage = lazy(() => import('./pages/volunteer/QrScannerPage').then((m) => ({ default: m.QrScannerPage })));
 
-export const App: React.FC = () => {
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
+const PendingNgosPage = lazy(() => import('./pages/admin/PendingNgosPage').then((m) => ({ default: m.PendingNgosPage })));
+const UsersListPage = lazy(() => import('./pages/admin/UsersListPage').then((m) => ({ default: m.UsersListPage })));
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
+
+const AppShell: React.FC = () => {
+  const { isAuthenticated } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <div className="min-h-screen flex flex-col bg-[#F8F8F2] dark:bg-[#07160F] text-slate-800 dark:text-slate-100 transition-colors duration-200">
-          <GlobalButtonMagnet />
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
+    <div
+      className={`min-h-screen flex ${
+        isAuthenticated ? 'flex-col md:flex-row' : 'flex-col'
+      } bg-[#F8FAF7] dark:bg-[#07160F] text-[#18251D] dark:text-slate-100 transition-colors duration-200`}
+    >
+      <EmergencyAlertWatcher />
+      <AiAssistantWidget />
+      <Navbar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((s) => !s)} />
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopConsoleBar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((s) => !s)} />
+        <main className="flex-1">
+          <Suspense fallback={<LoadingSpinner message="Loading FoodBridge module..." />}>
+          <Routes>
               {/* Public Routes */}
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -58,6 +71,7 @@ export const App: React.FC = () => {
               <Route path="/emergency" element={<EmergencyRequestsPage />} />
               <Route path="/leaderboard" element={<LeaderboardAndAchievementsPage />} />
               <Route path="/achievements" element={<LeaderboardAndAchievementsPage />} />
+              <Route path="/stories" element={<RescueStoriesPage />} />
 
               {/* Donor Routes */}
               <Route
@@ -115,6 +129,30 @@ export const App: React.FC = () => {
                 element={
                   <ProtectedRoute allowedRoles={['NGO', 'ADMIN']}>
                     <ClaimedDonationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/meal-planner"
+                element={
+                  <ProtectedRoute allowedRoles={['NGO', 'ADMIN']}>
+                    <NgoMealPlannerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/wishlists"
+                element={
+                  <ProtectedRoute allowedRoles={['NGO', 'ADMIN']}>
+                    <NgoStandingWishlistsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/intake"
+                element={
+                  <ProtectedRoute allowedRoles={['NGO', 'ADMIN']}>
+                    <NgoIntakeHubPage />
                   </ProtectedRoute>
                 }
               />
@@ -189,12 +227,23 @@ export const App: React.FC = () => {
 
               {/* Catch-all */}
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
-      </BrowserRouter>
-    </AuthProvider>
+          </Routes>
+          </Suspense>
+        </main>
+        <Footer />
+      </div>
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 };

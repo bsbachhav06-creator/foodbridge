@@ -11,6 +11,7 @@ public class UserDto {
     private boolean active;
     private Integer points = 0;
     private boolean availableForPickup = true;
+    private String equipmentType = "INSULATED_BAG";
     private OrganizationDto organization;
 
     public UserDto() {
@@ -96,5 +97,13 @@ public class UserDto {
 
     public void setAvailableForPickup(boolean availableForPickup) {
         this.availableForPickup = availableForPickup;
+    }
+
+    public String getEquipmentType() {
+        return equipmentType != null ? equipmentType : "INSULATED_BAG";
+    }
+
+    public void setEquipmentType(String equipmentType) {
+        this.equipmentType = equipmentType;
     }
 }

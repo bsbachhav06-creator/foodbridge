@@ -157,6 +157,75 @@ public class ClaimService {
         return mapToClaimResponse(savedClaim);
     }
 
+    @Transactional
+    public ClaimResponse splitClaimDonation(Long donationId, int requestedServings, User ngo) {
+        if (ngo.getRole() != Role.NGO && ngo.getRole() != Role.ADMIN) {
+            throw new UnauthorizedException("Only registered NGOs can claim food donations");
+        }
+        if (ngo.getRole() == Role.NGO && (ngo.getOrganizationProfile() == null ||
+                ngo.getOrganizationProfile().getVerificationStatus() != VerificationStatus.VERIFIED)) {
+            throw new UnauthorizedException("Your NGO account is pending admin verification.");
+        }
+
+        FoodDonation parent = donationRepository.findById(donationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Donation not found with id: " + donationId));
+
+        if (parent.getDonor().getId().equals(ngo.getId())) {
+            throw new BadRequestException("You cannot claim your own donation");
+        }
+        if (parent.getStatus() != DonationStatus.AVAILABLE) {
+            throw new InvalidStatusException("Donation is not available for claiming.");
+        }
+        if (requestedServings <= 0) {
+            throw new BadRequestException("Requested servings must be positive");
+        }
+        if (requestedServings >= parent.getNumberOfServings()) {
+            return claimDonation(donationId, ngo);
+        }
+
+        double ratio = (double) requestedServings / parent.getNumberOfServings();
+        double splitWeight = Math.round(parent.getEstimatedWeightKg() * ratio * 10.0) / 10.0;
+
+        parent.setNumberOfServings(parent.getNumberOfServings() - requestedServings);
+        parent.setEstimatedWeightKg(Math.max(0.5, Math.round((parent.getEstimatedWeightKg() - splitWeight) * 10.0) / 10.0));
+        donationRepository.save(parent);
+
+        FoodDonation childBatch = new FoodDonation();
+        childBatch.setDonor(parent.getDonor());
+        childBatch.setTitle(parent.getTitle() + " (Split Batch: " + requestedServings + " servings)");
+        childBatch.setFoodCategory(parent.getFoodCategory());
+        childBatch.setDescription(parent.getDescription());
+        childBatch.setVegetarian(parent.isVegetarian());
+        childBatch.setAllergenInformation(parent.getAllergenInformation());
+        childBatch.setNumberOfServings(requestedServings);
+        childBatch.setEstimatedWeightKg(splitWeight);
+        childBatch.setPreparedAt(parent.getPreparedAt());
+        childBatch.setPickupStartTime(parent.getPickupStartTime());
+        childBatch.setExpiresAt(parent.getExpiresAt());
+        childBatch.setPickupAddress(parent.getPickupAddress());
+        childBatch.setLatitude(parent.getLatitude());
+        childBatch.setLongitude(parent.getLongitude());
+        childBatch.setImagePath(parent.getImagePath());
+        childBatch.setSpecialInstructions(parent.getSpecialInstructions());
+        childBatch.setStorageCondition(parent.getStorageCondition());
+        childBatch.setStatus(DonationStatus.CLAIMED);
+        FoodDonation savedChild = donationRepository.save(childBatch);
+
+        FoodClaim claim = new FoodClaim(savedChild, ngo);
+        FoodClaim savedClaim = claimRepository.save(claim);
+
+        notificationService.createNotification(
+                parent.getDonor(),
+                "Partial Split Batch Claimed!",
+                requestedServings + " servings from '" + parent.getTitle() + "' were claimed by " +
+                        (ngo.getOrganizationProfile() != null ? ngo.getOrganizationProfile().getOrganizationName() : ngo.getFullName()) +
+                        ". " + parent.getNumberOfServings() + " servings remain available.",
+                "DONATION_CLAIMED"
+        );
+
+        return mapToClaimResponse(savedClaim);
+    }
+
     @Transactional(readOnly = true)
     public List<ClaimResponse> getMyClaims(User ngo) {
         return claimRepository.findByNgoIdOrderByClaimedAtDesc(ngo.getId())

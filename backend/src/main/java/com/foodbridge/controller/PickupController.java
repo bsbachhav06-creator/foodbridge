@@ -98,4 +98,13 @@ public class PickupController {
         smartVolunteerService.updateAvailability(volunteer, available);
         return ResponseEntity.ok(ApiResponse.ok("Availability updated", Map.of("availableForPickup", available)));
     }
+
+    @PutMapping("/equipment")
+    @Operation(summary = "Update volunteer cold-chain transport equipment readiness")
+    public ResponseEntity<ApiResponse<Map<String, String>>> updateEquipment(@RequestBody Map<String, String> body) {
+        User volunteer = authService.getCurrentAuthenticatedUser();
+        String equipment = body.getOrDefault("equipmentType", "INSULATED_BAG");
+        smartVolunteerService.updateEquipment(volunteer, equipment);
+        return ResponseEntity.ok(ApiResponse.ok("Cold-chain equipment updated", Map.of("equipmentType", equipment)));
+    }
 }

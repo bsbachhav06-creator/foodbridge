@@ -1,7 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { donationApi, aiApi, pickupApi, adminApi } from '../../api/client';
-import { DonationResponse, NgoMatchRecommendationResponse, PickupResponse } from '../../types';
+import { donationApi, aiApi, pickupApi, adminApi, coordinationApi } from '../../api/client';
+import {
+  DonationResponse,
+  NgoMatchRecommendationResponse,
+  PickupResponse,
+  DonationMessage,
+  CustodyLedgerBlock,
+} from '../../types';
+import { MessageSquare, Send, ShieldCheck, Copy, Check, Award, Printer, Share2, Loader2, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CategoryBadge } from '../../components/CategoryBadge';
@@ -31,6 +38,16 @@ export const DonationDetailsPage: React.FC = () => {
   const [donation, setDonation] = useState<DonationResponse | null>(null);
   const [recommendations, setRecommendations] = useState<NgoMatchRecommendationResponse[]>([]);
   const [tracking, setTracking] = useState<PickupResponse | null>(null);
+  const [messages, setMessages] = useState<DonationMessage[]>([]);
+  const [ledger, setLedger] = useState<CustodyLedgerBlock[]>([]);
+  const [ledgerVerified, setLedgerVerified] = useState<boolean | null>(null);
+  const [copiedHash, setCopiedHash] = useState<number | null>(null);
+  const [newMessage, setNewMessage] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const [messageSentNotice, setMessageSentNotice] = useState(false);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const messageInputRef = useRef<HTMLInputElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -57,6 +74,18 @@ export const DonationDetailsPage: React.FC = () => {
           } catch {
             // ignore if role doesn't have pickup read access
           }
+        }
+        try {
+          const msgRes = await coordinationApi.getMessages(d.id);
+          if (msgRes.data.success) setMessages(msgRes.data.data);
+        } catch {
+          // ignore
+        }
+        try {
+          const ledRes = await coordinationApi.getCustodyLedger(d.id);
+          if (ledRes.data.success) setLedger(ledRes.data.data);
+        } catch {
+          // ignore
         }
       }
     } catch (e: any) {
@@ -91,6 +120,68 @@ export const DonationDetailsPage: React.FC = () => {
   useEffect(() => {
     fetchDetails();
   }, [id]);
+
+  useEffect(() => {
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const refreshMessages = async (donationId: number) => {
+    try {
+      const msgRes = await coordinationApi.getMessages(donationId);
+      if (msgRes.data.success) {
+        setMessages(msgRes.data.data);
+      }
+    } catch {
+      // ignore background refresh failures
+    }
+  };
+
+  useEffect(() => {
+    if (!donation?.id) return;
+    const interval = window.setInterval(() => {
+      refreshMessages(donation.id);
+    }, 12000);
+    return () => window.clearInterval(interval);
+  }, [donation?.id]);
+
+  const handleSendMessage = async (overrideText?: string) => {
+    if (!donation || sendingMessage) return;
+    const text = (overrideText ?? newMessage).trim();
+    if (!text) {
+      setMessageError('Please enter a handoff update or select a quick note below.');
+      messageInputRef.current?.focus();
+      return;
+    }
+    if (text.length > 1000) {
+      setMessageError('Message must be 1,000 characters or fewer.');
+      return;
+    }
+
+    setSendingMessage(true);
+    setMessageError(null);
+    try {
+      const res = await coordinationApi.postMessage(donation.id, text);
+      if (res.data?.success && res.data.data) {
+        setMessages((prev) => [...prev, res.data.data]);
+        if (!overrideText) setNewMessage('');
+        setMessageSentNotice(true);
+        window.setTimeout(() => setMessageSentNotice(false), 2000);
+      } else {
+        setMessageError(res.data?.message || 'Could not send dispatch message.');
+      }
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        'Unable to send dispatch message. Please verify you are signed in and try again.';
+      setMessageError(errMsg);
+    } finally {
+      setSendingMessage(false);
+    }
+  };
 
   const handleCancel = async () => {
     if (!id || !window.confirm('Are you sure you want to cancel this donation?')) return;
@@ -146,7 +237,7 @@ export const DonationDetailsPage: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 space-y-8">
       <Link
         to="/donor/my-donations"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
@@ -425,6 +516,315 @@ export const DonationDetailsPage: React.FC = () => {
           isOpen={qrModalOpen}
           onClose={() => setQrModalOpen(false)}
         />
+      )}
+
+      {/* Digital Donation Certificate (PDF / Print & Tax/ESG Verification) */}
+      {(donation.status === 'DELIVERED' || donation.status === 'PICKED_UP' || donation.status === 'CLAIMED') && (
+        <div className="bg-gradient-to-br from-[#183D29] via-[#245B38] to-[#2F6E47] rounded-2xl p-6 sm:p-8 text-white shadow-lg border border-emerald-700/40 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <Award className="w-6 h-6 text-amber-300" />
+              </div>
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
+                  ESG &amp; CSR Tax Deduction Receipt
+                </span>
+                <h2 className="text-xl font-extrabold">Digital Donation Certificate</h2>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const certId = `FB-${donation.id}-${new Date(donation.createdAt).getFullYear()}`;
+                  const html = `
+                    <html><head><title>FoodBridge Certificate ${certId}</title>
+                    <style>body{font-family:system-ui,sans-serif;padding:48px;background:#f8faf7;color:#18251d}
+                    .card{border:6px double #245b38;background:#fff;padding:42px;border-radius:16px;max-width:760px;margin:auto}
+                    h1{color:#245b38;margin:8px 0 4px} .tag{color:#f05a0a;font-weight:800;font-size:12px;letter-spacing:2px}
+                    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0;padding:20px;background:#f8faf7;border-radius:12px}
+                    .lbl{font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700} .val{font-size:16px;font-weight:800;margin-top:4px}</style>
+                    </head><body><div class="card">
+                    <div class="tag">FOODBRIDGE • VERIFIED ESG &amp; 80G FOOD RESCUE CERTIFICATE</div>
+                    <h1>Certificate of Surplus Food Rescue</h1>
+                    <p>This officially certifies the redistribution of surplus food to verified charitable shelters.</p>
+                    <div class="grid">
+                      <div><div class="lbl">Donor</div><div class="val">${donation.donorOrganizationName || donation.donorName}</div></div>
+                      <div><div class="lbl">Recipient NGO</div><div class="val">${donation.ngoName || 'Verified NGO Partner'}</div></div>
+                      <div><div class="lbl">Food Batch &amp; Weight</div><div class="val">${donation.title} (${donation.estimatedWeightKg} kg)</div></div>
+                      <div><div class="lbl">Meals Rescued</div><div class="val">${donation.numberOfServings} Meals</div></div>
+                      <div><div class="lbl">Donation ID</div><div class="val">#${donation.id}</div></div>
+                      <div><div class="lbl">Verification ID</div><div class="val">${certId}</div></div>
+                    </div>
+                    <p style="font-size:12px;color:#64748b">Issued ${new Date(donation.createdAt).toLocaleDateString()} • Est. CO₂ Avoided: ${(donation.estimatedWeightKg * 2.5).toFixed(1)} kg</p>
+                    </div><script>window.print()</script></body></html>`;
+                  const w = window.open('', '_blank', 'width=900,height=700');
+                  if (w) {
+                    w.document.write(html);
+                    w.document.close();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#183D29] hover:bg-amber-50 text-xs font-bold transition shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Download / Print PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const certId = `FB-${donation.id}-${new Date(donation.createdAt).getFullYear()}`;
+                  const msg = `FoodBridge Verified Rescue Certificate (${certId}): ${donation.donorOrganizationName || donation.donorName} rescued ${donation.numberOfServings} meals (${donation.estimatedWeightKg} kg) for ${donation.ngoName || 'a verified NGO'}!`;
+                  navigator.clipboard?.writeText(msg);
+                  alert('Certificate summary copied to clipboard for sharing!');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold transition"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Share Certificate
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-white/10">
+              <span className="text-emerald-100/75 block text-[10px] uppercase font-bold">Donor</span>
+              <span className="font-bold truncate block mt-0.5">{donation.donorOrganizationName || donation.donorName}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-white/10">
+              <span className="text-emerald-100/75 block text-[10px] uppercase font-bold">NGO Partner</span>
+              <span className="font-bold truncate block mt-0.5">{donation.ngoName || 'Assigned NGO'}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-white/10">
+              <span className="text-emerald-100/75 block text-[10px] uppercase font-bold">Meals Rescued</span>
+              <span className="font-extrabold text-amber-300 block mt-0.5 tabular-nums">{donation.numberOfServings} meals ({donation.estimatedWeightKg} kg)</span>
+            </div>
+            <div className="p-3 rounded-xl bg-white/10">
+              <span className="text-emerald-100/75 block text-[10px] uppercase font-bold">Verification ID</span>
+              <span className="font-mono font-bold block mt-0.5">FB-{donation.id}-{new Date(donation.createdAt).getFullYear()}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Party Live Dispatch Thread */}
+      <div className="bg-white rounded-2xl border border-black/[0.08] shadow-sm p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-[#F05A0A]" />
+            <div>
+              <h2 className="text-base font-extrabold text-[#183D29]">Live Dispatch Thread (Donor ↔ NGO ↔ Volunteer)</h2>
+              <p className="text-xs text-slate-500">Share kitchen gate pass details, arrival ETAs, and cold-chain handoff notes</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {messageSentNotice && (
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
+                ✓ Sent
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => refreshMessages(donation.id)}
+              title="Refresh dispatch thread"
+              className="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-[#245B38] hover:bg-slate-50 transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={messagesContainerRef}
+          className="max-h-72 overflow-y-auto space-y-2.5 p-3 rounded-xl bg-[#F8FAF7] border border-slate-200/80 scroll-smooth"
+        >
+          {messages.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-4">
+              No dispatch notes yet. Send gate instructions or arrival updates below.
+            </p>
+          ) : (
+            messages.map((m) => (
+              <div key={m.id} className="p-3 rounded-xl bg-white border border-slate-200/80 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">
+                    {m.senderName}{' '}
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#245B38]">
+                      {m.senderRole}
+                    </span>
+                  </span>
+                  <span className="text-[10px] text-slate-400 tabular-nums">
+                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+                <p className="text-slate-700 break-words">{m.message}</p>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            'Gate open for pickup',
+            'On the way — ETA 15 mins',
+            'Insulated containers ready',
+            'Food collected safely',
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              disabled={sendingMessage}
+              onClick={() => handleSendMessage(preset)}
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-[#F8FAF7] text-slate-600 hover:border-[#245B38] hover:text-[#245B38] transition disabled:opacity-50"
+            >
+              + {preset}
+            </button>
+          ))}
+        </div>
+
+        {messageError && (
+          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-2">
+            <span>{messageError}</span>
+            <button
+              type="button"
+              onClick={() => setMessageError(null)}
+              className="text-[11px] font-bold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage();
+          }}
+          className="flex gap-2"
+        >
+          <input
+            ref={messageInputRef}
+            type="text"
+            maxLength={1000}
+            value={newMessage}
+            onChange={(e) => {
+              setNewMessage(e.target.value);
+              if (messageError) setMessageError(null);
+            }}
+            placeholder="Type handoff update (e.g. Gate 2 open, insulated bags ready)..."
+            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-[#F8FAF7] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#245B38]/40"
+          />
+          <button
+            type="submit"
+            disabled={sendingMessage}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#245B38] hover:bg-[#183D29] transition disabled:opacity-60 shrink-0"
+          >
+            {sendingMessage ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Send className="w-3.5 h-3.5" />
+            )}
+            {sendingMessage ? 'Sending...' : 'Send'}
+          </button>
+        </form>
+      </div>
+
+      {/* Tamper-Evident SHA-256 Chain-of-Custody Rescue Ledger */}
+      {ledger.length > 0 && (
+        <div className="bg-white rounded-2xl border border-black/[0.08] shadow-sm p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#245B38] text-white flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-amber-300" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-[#183D29]">SHA-256 Chain-of-Custody Rescue Ledger</h2>
+                <p className="text-xs text-slate-500">
+                  Cryptographic audit trail linking kitchen handoff, NGO claim, and QR verification
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                let valid = true;
+                for (let i = 0; i < ledger.length; i++) {
+                  const b = ledger[i];
+                  if (i > 0 && b.previousHash !== ledger[i - 1].blockHash) {
+                    valid = false;
+                    break;
+                  }
+                  const payload = `${b.previousHash}|${b.eventType}|${b.actor}|${b.timestamp}`;
+                  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+                  const hex = Array.from(new Uint8Array(buf))
+                    .map((x) => x.toString(16).padStart(2, '0'))
+                    .join('');
+                  if (hex !== b.blockHash) {
+                    valid = false;
+                    break;
+                  }
+                }
+                setLedgerVerified(valid);
+              }}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition self-start sm:self-auto ${
+                ledgerVerified === true
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : ledgerVerified === false
+                  ? 'bg-rose-50 text-rose-800 border-rose-200'
+                  : 'bg-[#F8FAF7] text-[#245B38] border-slate-200 hover:bg-emerald-50'
+              }`}
+            >
+              {ledgerVerified === true
+                ? '✓ 100% Tamper-Evident Verified'
+                : ledgerVerified === false
+                ? '✕ Integrity Mismatch'
+                : 'Verify Ledger Integrity'}
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {ledger.map((block) => (
+              <div
+                key={block.blockIndex}
+                className="p-3.5 rounded-xl bg-[#F8FAF7] border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-[#245B38] text-white font-mono text-[10px] font-bold">
+                      BLOCK #{block.blockIndex}
+                    </span>
+                    <span className="font-bold text-slate-900">{block.eventType}</span>
+                    <span className="text-slate-400">• {block.actor}</span>
+                  </div>
+                  <p className="text-slate-600">{block.details}</p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <code className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-[11px] text-slate-700">
+                    {block.blockHash.slice(0, 14)}…{block.blockHash.slice(-6)}
+                  </code>
+                  <button
+                    type="button"
+                    title="Copy full SHA-256 hash"
+                    onClick={() => {
+                      navigator.clipboard.writeText(block.blockHash);
+                      setCopiedHash(block.blockIndex);
+                      setTimeout(() => setCopiedHash(null), 1500);
+                    }}
+                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600"
+                  >
+                    {copiedHash === block.blockIndex ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

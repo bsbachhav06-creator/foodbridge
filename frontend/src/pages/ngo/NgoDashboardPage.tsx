@@ -20,6 +20,9 @@ import {
   ArrowRight,
   AlertTriangle,
   XCircle,
+  ChefHat,
+  BellRing,
+  ScanLine,
 } from 'lucide-react';
 
 export const NgoDashboardPage: React.FC = () => {
@@ -84,13 +87,36 @@ export const NgoDashboardPage: React.FC = () => {
             Browse nearby donations, track inbound volunteer deliveries, and show receipt QR codes.
           </p>
         </div>
-        <Link
-          to="/ngo/nearby"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition self-start sm:self-auto"
-        >
-          <MapPin className="w-4 h-4" />
-          Find Surplus Food
-        </Link>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <Link
+            to="/ngo/meal-planner"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#183D29] bg-white border border-slate-200 hover:bg-emerald-50 transition"
+          >
+            <ChefHat className="w-4 h-4 text-[#F05A0A]" />
+            AI Meal Planner
+          </Link>
+          <Link
+            to="/ngo/wishlists"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#183D29] bg-white border border-slate-200 hover:bg-emerald-50 transition"
+          >
+            <BellRing className="w-4 h-4 text-[#F05A0A]" />
+            Standing Wishlists
+          </Link>
+          <Link
+            to="/ngo/intake"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#183D29] bg-white border border-slate-200 hover:bg-emerald-50 transition"
+          >
+            <ScanLine className="w-4 h-4 text-[#245B38]" />
+            Intake &amp; QR
+          </Link>
+          <Link
+            to="/ngo/nearby"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#245B38] hover:bg-[#183D29] shadow-md transition"
+          >
+            <MapPin className="w-4 h-4" />
+            Find Surplus Food
+          </Link>
+        </div>
       </div>
 
       {/* Metrics */}

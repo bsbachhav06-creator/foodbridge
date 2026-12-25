@@ -161,6 +161,7 @@ public class AuthService {
         );
         dto.setPoints(user.getPoints());
         dto.setAvailableForPickup(user.isAvailableForPickup());
+        dto.setEquipmentType(user.getEquipmentType());
         return dto;
     }
 }

@@ -62,6 +62,7 @@ export interface UserDto {
   active: boolean;
   points?: number;
   availableForPickup?: boolean;
+  equipmentType?: string;
   organization?: OrganizationDto;
 }
 
@@ -353,4 +354,92 @@ export interface DetailedImpactResponse {
     latitude: number;
     longitude: number;
   }[];
+}
+
+export interface DonationMessage {
+  id: number;
+  senderId: number;
+  senderName: string;
+  senderRole: Role;
+  message: string;
+  createdAt: string;
+}
+
+export interface RecurringSchedule {
+  id: number;
+  title: string;
+  foodCategory: FoodCategory;
+  storageCondition: StorageCondition;
+  numberOfServings: number;
+  estimatedWeightKg: number;
+  daysOfWeek: string;
+  pickupTime: string;
+  pickupAddress: string;
+  active: boolean;
+}
+
+export interface ParsedDonationResult {
+  title: string;
+  foodCategory: FoodCategory;
+  vegetarian: boolean;
+  numberOfServings: number;
+  estimatedWeightKg: number;
+  storageCondition: StorageCondition;
+  expiryHours: number;
+  pickupAddress: string;
+  latitude: number;
+  longitude: number;
+  description: string;
+}
+
+export interface CustodyLedgerBlock {
+  blockIndex: number;
+  eventType: string;
+  actor: string;
+  details: string;
+  timestamp: string;
+  previousHash: string;
+  blockHash: string;
+}
+
+export interface ShelterMealPlan {
+  sourceTitle: string;
+  recommendedDish: string;
+  scaledServings: number;
+  caloriesPerServing: number;
+  proteinGramsPerServing: number;
+  prepMinutes: number;
+  dietaryLabel: string;
+  allergenNotes: string;
+  zeroWasteSteps: string[];
+  pairingSuggestions: string[];
+}
+
+export interface RescueStoryComment {
+  id: number;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface RescueStory {
+  id: number;
+  authorName: string;
+  authorRole: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  mealsRescued: number;
+  location: string;
+  likesCount: number;
+  comments: RescueStoryComment[];
+  createdAt: string;
+}
+
+export interface AiAssistantReply {
+  reply: string;
+  suggestedRoute: string;
+  liveAvailableDonations: number;
+  liveVerifiedNgos: number;
+  liveOpenEmergencies: number;
 }

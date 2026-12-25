@@ -30,10 +30,12 @@ export const Footer: React.FC = () => {
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3">Platform</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/" className="hover:text-emerald-400 transition">Home & Impact</Link></li>
+              <li><Link to="/" className="hover:text-emerald-400 transition">Home &amp; Impact</Link></li>
+              <li><Link to="/impact-map" className="hover:text-emerald-400 transition">Live Impact Map</Link></li>
+              <li><Link to="/emergency" className="hover:text-emerald-400 transition">NGO Demand Board</Link></li>
+              <li><Link to="/stories" className="hover:text-emerald-400 transition">Rescue Stories</Link></li>
+              <li><Link to="/leaderboard" className="hover:text-emerald-400 transition">Challenges &amp; Badges</Link></li>
               <li><Link to="/safety" className="hover:text-emerald-400 transition">Food Safety Guidelines</Link></li>
-              <li><Link to="/login" className="hover:text-emerald-400 transition">Sign In</Link></li>
-              <li><Link to="/register" className="hover:text-emerald-400 transition">Register Organization</Link></li>
             </ul>
           </div>
 

@@ -40,6 +40,9 @@ public class User {
     @Column(nullable = false)
     private boolean availableForPickup = true;
 
+    @Column(length = 40)
+    private String equipmentType = "INSULATED_BAG";
+
     private Double currentLatitude;
 
     private Double currentLongitude;
@@ -190,5 +193,13 @@ public class User {
 
     public void setCurrentLongitude(Double currentLongitude) {
         this.currentLongitude = currentLongitude;
+    }
+
+    public String getEquipmentType() {
+        return equipmentType != null ? equipmentType : "INSULATED_BAG";
+    }
+
+    public void setEquipmentType(String equipmentType) {
+        this.equipmentType = equipmentType != null ? equipmentType : "INSULATED_BAG";
     }
 }
